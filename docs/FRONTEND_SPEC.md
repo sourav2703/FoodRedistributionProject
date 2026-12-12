@@ -4,13 +4,30 @@ Production blueprint for the Angular 18+ frontend. Read this file only for front
 
 ---
 
-## 1. Scope
+## 1. Scope & Locked Stack
 
-- Angular 18+ standalone components, signals, RxJS, TypeScript strict mode, plain CSS3 (no UI kit).
-- Leaflet + OpenStreetMap tiles; Nominatim search; Chart.js analytics.
+- Angular 18+ standalone components, signals, RxJS, TypeScript strict mode (no NgRx).
+- **UI library:** PrimeNG 18 (`primeng@^18`) with the `@primeng/themes@^18` **Aura** preset via `providePrimeNG({ theme: { preset: Aura } })`, plus `primeicons`. **No Bootstrap** (avoids global CSS reset/conflicts with PrimeNG).
+- **Motion:** `@angular/animations` (`provideAnimationsAsync()`) for route/card/modal transitions, `animate.css` for micro-interactions, and custom CSS `@keyframes` for live/expiring/skeleton states.
+- Charts & maps: Chart.js (PrimeNG `ChartModule` or direct canvas), Leaflet + OpenStreetMap tiles, Nominatim search.
 - SignalR client (`@microsoft/signalr`) for the live NGO feed.
-- Mobile-first, usable down to a 360 px viewport.
+- Mobile-first, usable from 360 px to 1920 px desktop.
 - Dev proxy forwards `/api` and `/hubs` to `http://localhost:5163` so no CORS/307 issues occur.
+
+### 1.1 UI & Motion Rules (locked for Sprints 5–8)
+
+| Concern | Decision |
+|---|---|
+| UI kit | PrimeNG 18 + Aura preset + primeicons. Use PrimeNG controls for forms, tables, dialogs, confirmations, toasts, tabs and pagination. |
+| Theming | Custom CSS variables + Flexbox/Grid utilities in `styles.css`. Override Aura tokens with `definePreset` only where branding requires it; never fork PrimeNG component CSS. |
+| Forbidden | Bootstrap, ng-bootstrap, jQuery, Kendo, Angular Material, and any second CSS reset. |
+| Route transitions | `@angular/animations` with `provideAnimationsAsync()`; 180–240 ms ease-out; skipped under `prefers-reduced-motion`. |
+| Micro-interactions | `animate.css`: `fadeInUp` for a newly arrived SignalR listing card, `shakeX` on invalid OTP, `fadeIn` for toasts. |
+| Live indicators | Custom `@keyframes`: green `live-pulse` dot while the SignalR connection is open; amber `expiring-pulse` border on cards under 30 min; `skeleton-shimmer` for initial loads. |
+| Charting | Chart.js registered once; PrimeNG `ChartModule` wrappers preferred. Destroy chart instances on component destroy. |
+| Maps | Leaflet + OSM only; no alternative map SDK. |
+
+Strictly **no Angular source code is generated in Sprint 4**; this section is the binding contract for Sprints 5–8.
 
 ---
 
@@ -127,7 +144,16 @@ Feature folders contain `*.component.ts`, `*.component.html`, `*.component.css`,
 - `provideHttpClient(withInterceptors([jwtInterceptor, errorInterceptor]))`
 - `provideRouter(routes, withComponentInputBinding())`
 - `provideZoneChangeDetection({ eventCoalescing: true })`
+- `provideAnimationsAsync()` from `@angular/platform-browser/animations/async`
+- `providePrimeNG({ theme: { preset: Aura } })` from `primeng/config` + `@primeng/themes/aura`
+- `MessageService`, `ConfirmationService` and `ToastModule`/`ConfirmDialogModule` registered once at root.
 - No NgRx; signals + services are the state layer.
+
+### Dependencies (locked)
+
+```bash
+npm install primeng@^18 @primeng/themes@^18 primeicons animate.css chart.js leaflet @microsoft/signalr
+```
 
 ### Route map
 
@@ -220,7 +246,7 @@ new HubConnectionBuilder()
 | `DistanceKmPipe` | Formats `distanceKm` to one decimal + "km". |
 | `EnumLabelPipe` | `PartiallyReserved` → "Partially Reserved". |
 
-All components are standalone, `ChangeDetectionStrategy.OnPush`, and use signals for inputs where reactive updates matter.
+All components are standalone, `ChangeDetectionStrategy.OnPush`, and use signals for inputs where reactive updates matter. Wrap PrimeNG primitives (`p-dialog`, `p-table`, `p-select`, `p-toast`, `p-confirmDialog`) in these shared components rather than restyling them per feature.
 
 ---
 
@@ -272,11 +298,12 @@ All components are standalone, `ChangeDetectionStrategy.OnPush`, and use signals
   - Table: name, role, contact, submitted date, status; actions Approve / Reject (reason required) / Deactivate.
   - **DocumentPreviewModalComponent**: fetches the document through `HttpClient` with the JWT (`responseType: 'blob'`), creates an object URL for `<iframe>` (PDF) or `<img>` (image), revokes the URL on close. Never uses a bare `<a href>` to the protected endpoint.
 - **WasteAnalyticsComponent** (Chart.js):
-  - Rescued servings over time (line), waste mitigation % (doughnut/gauge), stale-rejection count (bar), top donors/NGOs.
-  - Data from `GET /api/admin/analytics/waste`; responsive canvases; destroy chart instances on component destroy.
+  - KPI tiles: total/active listings, servings posted/rescued/expired, waste-mitigation %, stale quality flags, approved donors/NGOs, pending KYC, deactivated accounts.
+  - Charts: `byCategory` grouped bars (posted/rescued/expired), `byListingStatus` doughnut, mitigation-rate gauge.
+  - Data from `GET /api/admin/analytics`; responsive canvases; destroy chart instances on component destroy.
 - **AuditLogViewerComponent**:
   - Server-paged, searchable (debounced 400 ms) read-only table: timestamp (UTC → local), actor, action, entity, details.
-  - No edit/delete affordances.
+  - Uses `GET /api/admin/audit-logs?action=&entityType=&search=&page=&pageSize=`; newest first; no edit/delete affordances.
 
 ---
 
@@ -303,8 +330,9 @@ All components are standalone, `ChangeDetectionStrategy.OnPush`, and use signals
 
 ---
 
-## 9. Styling & Responsiveness
+## 9. Styling, Motion & Responsiveness
 
+- PrimeNG Aura supplies component internals; project CSS owns layout, spacing, brand tokens and composition. No Bootstrap, no global overrides of PrimeNG structural classes.
 - `styles.css` design tokens:
   ```css
   :root {
@@ -325,8 +353,16 @@ All components are standalone, `ChangeDetectionStrategy.OnPush`, and use signals
 - Mobile-first; breakpoints at 480, 768, 1024 px; single-column cards below 768 px.
 - Touch targets ≥ 44×44 px; sticky headers; horizontal overflow avoided at 360 px.
 - Forms: labels above inputs, inline error text, visible focus rings, `aria-invalid`.
-- Respect `prefers-reduced-motion`; avoid heavy animation on the live feed.
 - Color is never the only status indicator (chip text + icon).
+
+### Motion
+
+- Entry point: `provideAnimationsAsync()`; import `animate.css` once in `styles.css`.
+- Route changes: 180–240 ms fade/slide via `@angular/animations`; no animation on initial page load.
+- Feed: `fadeInUp` when a new SignalR listing card is merged; cap stagger at ~6 cards and disable under `prefers-reduced-motion`.
+- Feedback: `shakeX` on invalid OTP; PrimeNG toast for success/error; skeleton `shimmer` for initial table/list loads.
+- Live state: `.live-dot` uses a 1.6 s `live-pulse` keyframe; `.expiring-soon` uses a soft amber `expiring-pulse` border. Both pause under `prefers-reduced-motion`.
+- Never animate layout-affecting properties (`width`, `height`, `top`, `left`) in the feed; prefer `transform`/`opacity`.
 
 ---
 
@@ -347,6 +383,8 @@ npm install
 npm start          # ng serve with proxy -> http://localhost:4200
 npm run build      # production build; must succeed before sprint completion
 ```
+
+- Required runtime packages: `primeng@^18`, `@primeng/themes@^18`, `primeicons`, `animate.css`, `chart.js`, `leaflet`, `@microsoft/signalr`. Do not add Bootstrap or a competing component library.
 
 - Backend must be running on `http://localhost:5163`; proxy forwards `/api` and `/hubs` (WebSocket enabled).
 - No `UseHttpsRedirection()` in backend Development; otherwise the proxy receives 307 redirects.

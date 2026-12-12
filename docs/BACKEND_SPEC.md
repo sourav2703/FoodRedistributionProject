@@ -472,7 +472,7 @@ Conventions: pagination `page`/`pageSize` (max 100) → `PagedResult<T>`; errors
   dotnet ef migrations add <Name> -p backend/src/FoodRedistribution.Infrastructure -s backend/src/FoodRedistribution.API
   dotnet ef database update -p backend/src/FoodRedistribution.Infrastructure -s backend/src/FoodRedistribution.API
   ```
-- `DbInitializer` runs in Development only, is idempotent, and reads the demo password from `Seed:DemoPassword` (user-secrets or environment) — never hard-coded.
+- `DbInitializer` runs in Development only, is idempotent, and reads demo passwords from `Seed:AdminPassword` / `Seed:DonorPassword` / `Seed:NgoPassword` (falling back to `Seed:DemoPassword`) via user-secrets or environment — never hard-coded.
 - Seed accounts: 1 `Admin`, 2 `FoodDonor` (approved + pending), 3 `VerifiedNGO` (approved, approved, pending) with `MaxServingCapacity` 40–150.
 - Seed listings (8–12) around Kolkata: Salt Lake Sector V (22.5867, 88.4172), Park Street (22.5535, 88.3520), Ballygunge (22.5240, 88.3650), New Town (22.5800, 88.4600), Gariahat (22.5170, 88.3660), Shyambazar (22.6000, 88.3700), Howrah (22.5839, 88.3425), Behala (22.4980, 88.3150).
 - Mix of statuses (`Available`, `PartiallyReserved`, `Reserved`, `Expired`), storage conditions, categories, and expiry windows (2–24 h). Seed 5–8 reservations covering `Reserved`, `PickedUp`, `RejectedStale` (with a hygiene-score reduction and audit entry).

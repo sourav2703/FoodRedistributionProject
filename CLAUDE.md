@@ -6,7 +6,7 @@
 
 ## Stack
 - Backend: ASP.NET Core 8.0 Web API (C# 12, EF Core 8, SQL Server LocalDB, SignalR, FluentValidation, Serilog, xUnit).
-- Frontend: Angular 18+ (Standalone Components, Signals, RxJS, `@microsoft/signalr`, Leaflet + OpenStreetMap, Chart.js).
+- Frontend: Angular 18+ (Standalone, Signals, RxJS, PrimeNG 18 Aura + primeicons, custom CSS3 — no Bootstrap, `@angular/animations` + animate.css, Chart.js, Leaflet + OpenStreetMap, `@microsoft/signalr`).
 
 ## Local Ports & Dev Rules
 - Backend HTTP `http://localhost:5163`; frontend `http://localhost:4200`.

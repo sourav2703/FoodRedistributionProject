@@ -1,4 +1,5 @@
 using FoodRedistribution.Application.Common.Interfaces;
+using FoodRedistribution.Application.Common.Models;
 using FoodRedistribution.Application.DTOs.Admin;
 using FoodRedistribution.Application.DTOs.Auth;
 using FoodRedistribution.Application.Features.Admin;
@@ -19,11 +20,16 @@ public class AdminController : ControllerBase
     private const string AdminRole = "Admin";
 
     private readonly AdminAccountService _adminAccountService;
+    private readonly AdminAnalyticsService _adminAnalyticsService;
     private readonly ICurrentUserService _currentUser;
 
-    public AdminController(AdminAccountService adminAccountService, ICurrentUserService currentUser)
+    public AdminController(
+        AdminAccountService adminAccountService,
+        AdminAnalyticsService adminAnalyticsService,
+        ICurrentUserService currentUser)
     {
         _adminAccountService = adminAccountService;
+        _adminAnalyticsService = adminAnalyticsService;
         _currentUser = currentUser;
     }
 
@@ -112,6 +118,38 @@ public class AdminController : ControllerBase
             cancellationToken);
 
         return Ok(profile);
+    }
+
+    /// <summary>Chart.js-ready waste-mitigation dashboard metrics.</summary>
+    [HttpGet("/api/admin/analytics")]
+    [ProducesResponseType(typeof(AdminAnalyticsDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<AdminAnalyticsDto>> GetAnalytics(
+        CancellationToken cancellationToken)
+    {
+        var analytics = await _adminAnalyticsService.GetAnalyticsAsync(cancellationToken);
+        return Ok(analytics);
+    }
+
+    /// <summary>Read-only, newest-first audit trail with filters and paging.</summary>
+    [HttpGet("/api/admin/audit-logs")]
+    [ProducesResponseType(typeof(PagedResult<AuditLogDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PagedResult<AuditLogDto>>> GetAuditLogs(
+        [FromQuery] string? action,
+        [FromQuery] string? entityType,
+        [FromQuery] string? search,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var logs = await _adminAnalyticsService.GetAuditLogsAsync(
+            action,
+            entityType,
+            search,
+            page,
+            pageSize,
+            cancellationToken);
+
+        return Ok(logs);
     }
 
     private Guid CurrentAdminId() =>

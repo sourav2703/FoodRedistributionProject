@@ -173,7 +173,7 @@ try
         using var scope = app.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await dbContext.Database.MigrateAsync();
-        await scope.ServiceProvider.GetRequiredService<DefaultAdminSeeder>().SeedAsync();
+        await scope.ServiceProvider.GetRequiredService<DbInitializer>().SeedAsync();
     }
 
     app.UseMiddleware<GlobalExceptionHandlingMiddleware>();

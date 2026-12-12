@@ -26,7 +26,11 @@ public class SwaggerTests
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var root = document.RootElement;
 
-        root.GetProperty("paths").TryGetProperty("/api/auth/register", out var registerPath)
+        var paths = root.GetProperty("paths");
+        paths.TryGetProperty("/api/admin/analytics", out _).Should().BeTrue();
+        paths.TryGetProperty("/api/admin/audit-logs", out _).Should().BeTrue();
+
+        paths.TryGetProperty("/api/auth/register", out var registerPath)
             .Should().BeTrue();
 
         var requestBody = registerPath.GetProperty("post").GetProperty("requestBody");
