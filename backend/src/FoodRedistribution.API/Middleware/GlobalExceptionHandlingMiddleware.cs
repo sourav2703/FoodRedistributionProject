@@ -55,6 +55,18 @@ public class GlobalExceptionHandlingMiddleware
                 exception.Message,
                 (string?)null),
 
+            UnauthorizedException unauthorized => (
+                StatusCodes.Status401Unauthorized,
+                "Unauthorized",
+                unauthorized.Message,
+                unauthorized.Code),
+
+            ConflictException conflict => (
+                StatusCodes.Status409Conflict,
+                "Conflict",
+                conflict.Message,
+                conflict.Code),
+
             ForbiddenAccessException forbidden => (
                 StatusCodes.Status403Forbidden,
                 "Forbidden",

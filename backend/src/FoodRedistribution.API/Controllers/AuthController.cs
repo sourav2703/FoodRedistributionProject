@@ -1,0 +1,114 @@
+using FoodRedistribution.Application.Common.Interfaces;
+using FoodRedistribution.Application.DTOs.Auth;
+using FoodRedistribution.Application.Features.Auth;
+using FoodRedistribution.Domain.Exceptions;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace FoodRedistribution.API.Controllers;
+
+[ApiController]
+[Route("api/auth")]
+[Produces("application/json")]
+public class AuthController : ControllerBase
+{
+    private readonly AuthService _authService;
+    private readonly ICurrentUserService _currentUser;
+
+    public AuthController(AuthService authService, ICurrentUserService currentUser)
+    {
+        _authService = authService;
+        _currentUser = currentUser;
+    }
+
+    /// <summary>Multipart registration for FoodDonor or VerifiedNGO accounts, including KYC uploads.</summary>
+    [HttpPost("register")]
+    [AllowAnonymous]
+    [Consumes("multipart/form-data")]
+    [ProducesResponseType(typeof(UserProfileDto), StatusCodes.Status201Created)]
+    [RequestSizeLimit(20 * 1024 * 1024)]
+    public async Task<ActionResult<UserProfileDto>> Register(
+        [FromForm] RegisterRequest request,
+        CancellationToken cancellationToken)
+    {
+        var profile = await _authService.RegisterAsync(request, _currentUser.IpAddress, cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, profile);
+    }
+
+    [HttpPost("login")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<AuthResponse>> Login(
+        [FromBody] LoginRequest request,
+        CancellationToken cancellationToken)
+    {
+        var response = await _authService.LoginAsync(request, _currentUser.IpAddress, cancellationToken);
+        return Ok(response);
+    }
+
+    [HttpPost("refresh")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<AuthResponse>> Refresh(
+        [FromBody] RefreshTokenRequest request,
+        CancellationToken cancellationToken)
+    {
+        var response = await _authService.RefreshAsync(
+            request.RefreshToken,
+            _currentUser.IpAddress,
+            cancellationToken);
+
+        return Ok(response);
+    }
+
+    [HttpPost("logout")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Logout(
+        [FromBody] LogoutRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _authService.LogoutAsync(
+            CurrentUserId(),
+            request.RefreshToken,
+            _currentUser.IpAddress,
+            cancellationToken);
+
+        return NoContent();
+    }
+
+    [HttpGet("me")]
+    [Authorize]
+    [ProducesResponseType(typeof(UserProfileDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<UserProfileDto>> Me(CancellationToken cancellationToken)
+    {
+        var profile = await _authService.GetProfileAsync(CurrentUserId(), cancellationToken);
+        return Ok(profile);
+    }
+
+    /// <summary>Allows a Rejected account to upload replacement KYC documents.</summary>
+    [HttpPost("resubmit-documents")]
+    [Authorize]
+    [Consumes("multipart/form-data")]
+    [ProducesResponseType(typeof(UserProfileDto), StatusCodes.Status200OK)]
+    [RequestSizeLimit(20 * 1024 * 1024)]
+    public async Task<ActionResult<UserProfileDto>> ResubmitDocuments(
+        [FromForm] ResubmitDocumentsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var profile = await _authService.ResubmitDocumentsAsync(
+            CurrentUserId(),
+            request,
+            _currentUser.IpAddress,
+            cancellationToken);
+
+        return Ok(profile);
+    }
+
+    private Guid CurrentUserId() =>
+        _currentUser.UserId
+        ?? throw new UnauthorizedException("The access token does not contain a valid user identifier.")
+        {
+            Code = "INVALID_TOKEN"
+        };
+}

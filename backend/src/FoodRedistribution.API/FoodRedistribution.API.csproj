@@ -4,6 +4,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>food-redistribution-api-dev</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

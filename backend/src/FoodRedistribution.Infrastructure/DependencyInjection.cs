@@ -1,9 +1,12 @@
 using FoodRedistribution.Application.Common.Interfaces;
+using FoodRedistribution.Infrastructure.Identity;
 using FoodRedistribution.Infrastructure.Persistence;
 using FoodRedistribution.Infrastructure.Services;
+using FoodRedistribution.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace FoodRedistribution.Infrastructure;
 
@@ -21,6 +24,17 @@ public static class DependencyInjection
 
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<AppDbContext>());
         services.AddSingleton<IDateTimeProvider, SystemClock>();
+
+        services.AddSingleton<IPasswordHasher, BcryptPasswordHasher>();
+        services.AddScoped<ITokenService, JwtTokenService>();
+        services.AddScoped<DefaultAdminSeeder>();
+
+        services.AddSingleton<IFileStorageService>(sp =>
+        {
+            var environment = sp.GetRequiredService<IHostEnvironment>();
+            return new LocalFileStorageService(
+                Path.Combine(environment.ContentRootPath, "App_Data", "kyc-documents"));
+        });
 
         return services;
     }
