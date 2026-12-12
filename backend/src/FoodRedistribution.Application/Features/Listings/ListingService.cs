@@ -271,6 +271,8 @@ public class ListingService
             listing.Status,
             listing.DonorId,
             listing.Donor.FullName,
+            listing.Donor.HygieneScore,
+            listing.HygieneConfirmed,
             distanceKm);
     }
 

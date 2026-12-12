@@ -1,0 +1,246 @@
+<p-dialog
+  [(visible)]="visible"
+  [header]="successReservation() ? 'Claim confirmed' : 'Claim surplus portions'"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: 'min(600px, 96vw)' }"
+  [contentStyle]="{ 'max-height': '78vh', 'overflow-y': 'auto' }"
+  appendTo="body"
+  (onShow)="onShow()"
+>
+  @if (successReservation(); as reservation) {
+    <section class="claim-success" aria-live="polite">
+      <span class="claim-success__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
+      <h3>Portions reserved</h3>
+      <p class="text-sm muted">
+        Share this pickup OTP with {{ reservation.donorName }} when your volunteer collects
+        “{{ reservation.listingTitle }}”.
+      </p>
+
+      <div class="otp-panel">
+        <span class="text-xs otp-panel__label">Pickup OTP</span>
+        <strong class="otp-panel__code">{{ reservation.pickupOtpCode }}</strong>
+      </div>
+
+      <div class="claim-success__facts text-sm">
+        <span><strong>{{ reservation.claimedServings }}</strong> servings claimed</span>
+        <span>
+          Volunteer:
+          <strong>{{ reservation.assignedVolunteerName }}</strong>
+        </span>
+      </div>
+
+      <div class="claim-actions">
+        <p-button
+          label="View My Pickups &amp; OTPs"
+          icon="pi pi-key"
+          type="button"
+          (onClick)="viewPickups()"
+        />
+        <p-button
+          label="Done"
+          icon="pi pi-check"
+          severity="secondary"
+          [text]="true"
+          type="button"
+          (onClick)="close()"
+        />
+      </div>
+    </section>
+  } @else {
+    @if (listing(); as listing) {
+    <form [formGroup]="form" (ngSubmit)="submit()" class="claim-form" novalidate>
+      <p class="text-sm muted claim-form__intro">
+        Split this batch across NGOs. Your claim is capped by both the remaining servings and
+        your organisation's maximum serving capacity.
+      </p>
+
+      @if (formError()) {
+        <div class="claim-alert claim-alert--error" role="alert">
+          <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+          <span>{{ formError() }}</span>
+        </div>
+      }
+
+      @if (conflictMessage(); as message) {
+        <div
+          class="claim-alert claim-alert--warn"
+          [class.shake-error]="shake()"
+          role="alert"
+          aria-live="assertive"
+        >
+          <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+          <span>
+            <strong>Just missed it.</strong>
+            {{ message }} The feed was refreshed — adjust your servings and try again.
+          </span>
+        </div>
+      }
+
+      <section class="claim-summary" aria-label="Batch summary">
+        <div class="claim-summary__head">
+          <div class="claim-summary__title">
+            <p class="text-xs muted claim-summary__donor">{{ listing.donorName }}</p>
+            <h3>{{ listing.title }}</h3>
+          </div>
+          <app-countdown-timer [expiresAtUtc]="listing.expiresAtUtc" />
+        </div>
+
+        <div class="claim-summary__chips">
+          <span class="claim-chip">{{ categoryLabel(listing) }}</span>
+          <span class="claim-chip">{{ storageLabel(listing) }}</span>
+          @if (listing.status === 'PartiallyReserved') {
+            <span class="claim-chip claim-chip--split">
+              <i class="pi pi-chart-pie" aria-hidden="true"></i>
+              Partially reserved
+            </span>
+          }
+        </div>
+
+        <div class="claim-summary__servings">
+          <div class="claim-summary__servings-head text-xs">
+            <span class="muted">
+              {{ listing.remainingServings }} of {{ listing.totalServings }} servings remain
+            </span>
+            <strong>{{ remainingPercent(listing) }}%</strong>
+          </div>
+          <p-progressBar
+            [value]="remainingPercent(listing)"
+            [showValue]="false"
+            [style]="{ height: '8px' }"
+          />
+        </div>
+
+        <div class="claim-summary__limits text-xs">
+          <span>
+            <i class="pi pi-building" aria-hidden="true"></i>
+            Your max capacity: <strong>{{ maxCapacity() }}</strong> servings
+          </span>
+          <span>
+            <i class="pi pi-filter" aria-hidden="true"></i>
+            Max claimable now: <strong>{{ maxClaimable() }}</strong> servings
+          </span>
+        </div>
+      </section>
+
+      <div class="form-field">
+        <label for="requestedServings">Servings to claim</label>
+        <p-inputnumber
+          inputId="requestedServings"
+          formControlName="requestedServings"
+          [min]="1"
+          [max]="maxClaimable()"
+          [step]="1"
+          [showButtons]="true"
+          [useGrouping]="false"
+          [allowEmpty]="false"
+          mode="decimal"
+        />
+        <small class="field-hint">
+          Between 1 and {{ maxClaimable() }} servings for this batch.
+        </small>
+
+        <div class="quick-picks" role="group" aria-label="Quick serving amounts">
+          <p-button
+            [label]="'25%'"
+            size="small"
+            [outlined]="true"
+            type="button"
+            (onClick)="applyServings(percentage(25))"
+          />
+          <p-button
+            [label]="'50%'"
+            size="small"
+            [outlined]="true"
+            type="button"
+            (onClick)="applyServings(percentage(50))"
+          />
+          <p-button
+            [label]="'Max (' + maxClaimable() + ')'"
+            size="small"
+            [outlined]="true"
+            type="button"
+            (onClick)="applyServings(maxClaimable())"
+          />
+        </div>
+
+        @if (
+          form.controls.requestedServings.touched &&
+          form.controls.requestedServings.hasError('required')
+        ) {
+          <small class="field-error">Enter how many servings you can distribute.</small>
+        }
+        @if (form.controls.requestedServings.touched && form.controls.requestedServings.invalid) {
+          @if (form.controls.requestedServings.hasError('overCapacity')) {
+            <small class="field-error">
+              You can claim at most {{ maxClaimable() }} servings right now.
+            </small>
+          } @else if (form.controls.requestedServings.hasError('min')) {
+            <small class="field-error">Claim at least 1 serving.</small>
+          }
+        }
+        @if (serverError('requestedServings'); as message) {
+          <small class="field-error">{{ message }}</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="assignedVolunteerName">Assigned volunteer</label>
+        <input
+          id="assignedVolunteerName"
+          pInputText
+          type="text"
+          formControlName="assignedVolunteerName"
+          maxlength="200"
+          autocomplete="off"
+          placeholder="e.g. Priya Das"
+        />
+        <small class="field-hint">
+          The person from your team collecting this batch. Their name appears on the pickup.
+        </small>
+        @if (
+          form.controls.assignedVolunteerName.touched &&
+          form.controls.assignedVolunteerName.hasError('required')
+        ) {
+          <small class="field-error">A volunteer name is required for pickup.</small>
+        }
+        @if (serverError('assignedVolunteerName'); as message) {
+          <small class="field-error">{{ message }}</small>
+        }
+      </div>
+
+      @if (maxClaimable() < 1) {
+        <div class="claim-alert claim-alert--warn" role="alert">
+          <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+          <span>No portions are available on this batch. Refresh the live feed.</span>
+        </div>
+      }
+
+      <div class="claim-actions">
+        <p-button
+          label="Cancel"
+          severity="secondary"
+          [text]="true"
+          type="button"
+          (onClick)="close()"
+        />
+        <p-button
+          label="Confirm Claim"
+          icon="pi pi-check"
+          type="submit"
+          [loading]="submitting()"
+          [disabled]="submitting() || maxClaimable() < 1"
+        />
+      </div>
+    </form>
+    } @else {
+      <div class="claim-empty">
+        <i class="pi pi-inbox" aria-hidden="true"></i>
+        <h3>Batch unavailable</h3>
+        <p class="text-sm muted">This batch left the live feed. Refresh and choose another batch.</p>
+        <p-button label="Close" type="button" severity="secondary" (onClick)="close()" />
+      </div>
+    }
+  }
+</p-dialog>

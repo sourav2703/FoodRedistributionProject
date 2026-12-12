@@ -19,4 +19,6 @@ public sealed record ListingFeedItemDto(
     ListingStatus Status,
     Guid DonorId,
     string DonorName,
+    decimal DonorHygieneScore,
+    bool HygieneConfirmed,
     double? DistanceKm);

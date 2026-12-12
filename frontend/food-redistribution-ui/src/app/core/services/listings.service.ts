@@ -5,14 +5,15 @@ import {
   CreateListingRequest,
   DonorListingDto,
   FoodCategory,
-  ListingFeedItemDto
+  LiveFeedSort,
+  LiveListingDto
 } from '../models/listing.models';
 
 export interface LiveFeedQuery {
   lat?: number;
   lng?: number;
   category?: FoodCategory;
-  sortBy?: 'nearest' | 'expiringSoonest';
+  sortBy?: LiveFeedSort;
 }
 
 /** Typed HTTP access to the listing endpoints (FoodRedistribution.API ListingsController). */
@@ -30,8 +31,12 @@ export class ListingsService {
     return this.http.get<DonorListingDto[]>('/api/listings/mine');
   }
 
-  /** GET /api/listings/live — NGO feed with optional distance/category filters (Sprint 7). */
-  getLive(query: LiveFeedQuery = {}): Observable<ListingFeedItemDto[]> {
+  /**
+   * GET /api/listings/live — NGO feed with Haversine distance, category filter and sort.
+   * `lat`/`lng` must be supplied together; when omitted the API falls back to the NGO's
+   * saved coordinates.
+   */
+  getLiveListings(query: LiveFeedQuery = {}): Observable<LiveListingDto[]> {
     let params = new HttpParams();
 
     if (query.lat !== undefined) {
@@ -47,6 +52,11 @@ export class ListingsService {
       params = params.set('sortBy', query.sortBy);
     }
 
-    return this.http.get<ListingFeedItemDto[]>('/api/listings/live', { params });
+    return this.http.get<LiveListingDto[]>('/api/listings/live', { params });
+  }
+
+  /** @deprecated Use getLiveListings(). */
+  getLive(query: LiveFeedQuery = {}): Observable<LiveListingDto[]> {
+    return this.getLiveListings(query);
   }
 }

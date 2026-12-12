@@ -24,18 +24,21 @@ export class ReservationsService {
     );
   }
 
-  /** POST /api/listings/{listingId}/claim — atomically claims servings (Sprint 7 NGO flow). */
-  claim(listingId: string, request: ClaimListingRequest): Observable<NgoReservationDto> {
+  /** POST /api/listings/{listingId}/claim — atomically claims capacity-split servings. */
+  claimListing(
+    listingId: string,
+    request: ClaimListingRequest
+  ): Observable<NgoReservationDto> {
     return this.http.post<NgoReservationDto>(`/api/listings/${listingId}/claim`, request);
   }
 
-  /** POST /api/reservations/{id}/cancel — releases an active NGO claim (Sprint 7). */
-  cancel(reservationId: string): Observable<NgoReservationDto> {
+  /** POST /api/reservations/{id}/cancel — releases an active NGO claim and restores servings. */
+  cancelReservation(reservationId: string): Observable<NgoReservationDto> {
     return this.http.post<NgoReservationDto>(`/api/reservations/${reservationId}/cancel`, {});
   }
 
   /** GET /api/reservations/mine — the signed-in NGO's claims, including pickup OTPs. */
-  getMine(): Observable<NgoReservationDto[]> {
+  getMyReservations(): Observable<NgoReservationDto[]> {
     return this.http.get<NgoReservationDto[]>('/api/reservations/mine');
   }
 }

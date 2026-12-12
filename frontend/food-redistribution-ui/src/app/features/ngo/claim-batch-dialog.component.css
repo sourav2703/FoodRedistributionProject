@@ -1,0 +1,281 @@
+:host {
+  display: block;
+}
+
+.claim-form,
+.claim-success,
+.claim-empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.claim-form__intro {
+  margin: 0;
+}
+
+/* -------------------------------------------------------------- alerts */
+
+.claim-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.claim-alert i {
+  margin-top: 2px;
+  flex: 0 0 auto;
+}
+
+.claim-alert--error {
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.claim-alert--warn {
+  border: 1px solid #fcd34d;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+/* ------------------------------------------------------------- summary */
+
+.claim-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: #fbfdfc;
+  min-width: 0;
+}
+
+.claim-summary__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.claim-summary__title {
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.claim-summary__title h3 {
+  margin: 2px 0 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.claim-summary__donor {
+  margin: 0;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.claim-summary__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.claim-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+  color: var(--color-text-soft);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.claim-chip--split {
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.claim-summary__servings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.claim-summary__servings-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.claim-summary__servings-head strong {
+  color: var(--brand-primary-dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.claim-summary__limits {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--color-border);
+  color: var(--color-text-soft);
+}
+
+.claim-summary__limits span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+.claim-summary__limits strong {
+  color: var(--brand-primary-dark);
+}
+
+/* --------------------------------------------------------- quick picks */
+
+.quick-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.quick-picks ::ng-deep .p-button {
+  min-height: 34px;
+}
+
+.claim-form ::ng-deep .p-inputnumber,
+.claim-form ::ng-deep .p-inputnumber-input {
+  width: 100%;
+}
+
+/* ------------------------------------------------------------- actions */
+
+.claim-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+/* ------------------------------------------------------------- success */
+
+.claim-success {
+  align-items: center;
+  text-align: center;
+  padding: var(--space-2) 0;
+}
+
+.claim-success h3 {
+  margin: 0;
+}
+
+.claim-success p {
+  max-width: 42ch;
+  margin: 0;
+}
+
+.claim-success__icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: #ecfdf5;
+  color: var(--brand-primary-dark);
+  font-size: 1.7rem;
+}
+
+.otp-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  padding: var(--space-4);
+  border: 1.5px dashed #a7f3d0;
+  border-radius: var(--radius-md);
+  background: #ecfdf5;
+}
+
+.otp-panel__label {
+  color: #047857;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.otp-panel__code {
+  color: #065f46;
+  font-family: 'SFMono-Regular', 'Cascadia Code', 'Consolas', monospace;
+  font-size: clamp(1.8rem, 9vw, 2.6rem);
+  letter-spacing: 0.32em;
+  line-height: 1.15;
+  padding-left: 0.32em;
+}
+
+.claim-success__facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 18px;
+  color: var(--color-text-soft);
+}
+
+/* --------------------------------------------------------------- empty */
+
+.claim-empty {
+  align-items: center;
+  text-align: center;
+  padding: var(--space-6) var(--space-3);
+}
+
+.claim-empty > i {
+  font-size: 2rem;
+  color: var(--brand-primary);
+}
+
+.claim-empty h3 {
+  margin: 0;
+}
+
+.claim-empty p {
+  max-width: 42ch;
+  margin: 0;
+}
+
+@media (max-width: 479px) {
+  .claim-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .claim-actions ::ng-deep .p-button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .quick-picks ::ng-deep .p-button {
+    flex: 1 1 auto;
+  }
+}

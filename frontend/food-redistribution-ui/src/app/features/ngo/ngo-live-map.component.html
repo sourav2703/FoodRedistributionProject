@@ -1,0 +1,53 @@
+<section class="ngo-map" aria-label="Live surplus map">
+  <div
+    #mapHost
+    class="ngo-map__canvas"
+    role="application"
+    aria-label="Map of live surplus batches around Kolkata"
+  ></div>
+
+  <div class="ngo-map__legend" aria-hidden="true">
+    <span><i class="legend-dot legend-dot--ngo"></i>Your NGO</span>
+    <span><i class="legend-dot legend-dot--safe"></i>2 h+ safe</span>
+    <span><i class="legend-dot legend-dot--warning"></i>30 min – 2 h</span>
+    <span><i class="legend-dot legend-dot--critical"></i>Under 30 min</span>
+  </div>
+
+  @if (selected(); as listing) {
+    <article class="ngo-map__detail animate__animated animate__fadeIn">
+      <button
+        type="button"
+        class="ngo-map__close"
+        aria-label="Close batch details"
+        (click)="closeDetail()"
+      >
+        <i class="pi pi-times" aria-hidden="true"></i>
+      </button>
+
+      <p class="ngo-map__eyebrow text-xs">{{ listing.donorName }}</p>
+      <h3>{{ listing.title }}</h3>
+
+      <div class="ngo-map__facts text-xs">
+        <span>
+          <i class="pi pi-users" aria-hidden="true"></i>
+          {{ listing.remainingServings }} / {{ listing.totalServings }} servings
+        </span>
+        <span>
+          <i class="pi pi-map-marker" aria-hidden="true"></i>
+          {{ distanceLabel(listing) }}
+        </span>
+      </div>
+
+      <div class="ngo-map__foot">
+        <app-countdown-timer [expiresAtUtc]="listing.expiresAtUtc" />
+        <p-button
+          label="Claim Portions"
+          icon="pi pi-plus-circle"
+          size="small"
+          type="button"
+          (onClick)="claimSelected(listing)"
+        />
+      </div>
+    </article>
+  }
+</section>

@@ -1,0 +1,295 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.pickups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.pickups__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.pickups__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pickups__head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.pickups__head h2 i {
+  color: var(--brand-primary);
+}
+
+.count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  background: #ecfdf5;
+  color: #065f46;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.count-pill--muted {
+  background: var(--color-surface-muted);
+  color: var(--color-muted);
+}
+
+.pickup-grid,
+.pickups__loading {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+}
+
+.pickup-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+}
+
+.pickup-card--active {
+  border-left: 4px solid var(--brand-primary);
+}
+
+.pickup-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.pickup-card__title {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.pickup-card__title h3 {
+  margin: 2px 0 0;
+  font-size: 1.02rem;
+  overflow-wrap: anywhere;
+}
+
+.pickup-card__donor {
+  margin: 0;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.pickup-card__timing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ---------------------------------------------------------------- OTP */
+
+.otp-block {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border: 1.5px dashed #a7f3d0;
+  border-radius: var(--radius-md);
+  background: #ecfdf5;
+  min-width: 0;
+}
+
+.otp-block__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.otp-block__label {
+  color: #047857;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.otp-block__code {
+  color: #065f46;
+  font-family: 'SFMono-Regular', 'Cascadia Code', 'Consolas', monospace;
+  font-size: clamp(1.5rem, 7vw, 2.1rem);
+  letter-spacing: 0.3em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+/* -------------------------------------------------------------- facts */
+
+.pickup-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fact-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+  color: var(--color-text-soft);
+  font-size: 0.74rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.fact-chip i {
+  color: var(--brand-primary);
+}
+
+.pickup-card__address {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--color-muted);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pickup-card__address i {
+  margin-top: 2px;
+  color: var(--brand-primary);
+}
+
+.pickup-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-2);
+  border-top: 1px dashed var(--color-border);
+}
+
+.pickup-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px var(--space-2);
+  flex-wrap: wrap;
+}
+
+.freshness {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.freshness--fresh {
+  color: #047857;
+}
+
+.freshness--stale {
+  color: #b91c1c;
+}
+
+.freshness--neutral {
+  color: var(--color-muted);
+}
+
+.pickup-card__remarks {
+  margin: 0;
+  color: var(--color-text-soft);
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+.pickup-card--history {
+  background: #fbfdfc;
+}
+
+.skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+}
+
+.empty-state > i {
+  font-size: 1.9rem;
+  color: var(--brand-primary);
+}
+
+.empty-state h3 {
+  margin: 0;
+}
+
+.empty-state p {
+  max-width: 48ch;
+  margin: 0;
+}
+
+@media (min-width: 768px) {
+  .pickup-grid,
+  .pickups__loading {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pickup-card {
+    padding: var(--space-6);
+  }
+}
+
+@media (max-width: 479px) {
+  .pickup-card {
+    padding: var(--space-3);
+  }
+
+  .pickup-card__actions {
+    width: 100%;
+  }
+
+  :host ::ng-deep .pickup-card__actions .p-button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  :host ::ng-deep .otp-block .p-button {
+    width: 100%;
+    justify-content: center;
+  }
+}

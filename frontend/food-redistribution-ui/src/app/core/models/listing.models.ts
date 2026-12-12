@@ -67,8 +67,15 @@ export interface DonorListingDto {
   reservations: DonorReservationDto[];
 }
 
-/** Live feed item for verified NGOs (GET /api/listings/live) — ready for Sprint 7. */
-export interface ListingFeedItemDto {
+/** Sort values accepted by GET /api/listings/live?sortBy=. */
+export type LiveFeedSort = 'nearest' | 'expiringSoonest';
+
+/**
+ * Live feed item for verified NGOs (GET /api/listings/live). Mirrors
+ * ListingFeedItemDto exactly; `distanceKm` is the Haversine distance from the resolved
+ * origin (query lat/lng, else the NGO's saved coordinates) and can be null when neither exists.
+ */
+export interface LiveListingDto {
   id: string;
   title: string;
   description: string;
@@ -84,10 +91,15 @@ export interface ListingFeedItemDto {
   status: ListingStatus;
   donorId: string;
   donorName: string;
+  donorHygieneScore: number;
+  hygieneConfirmed: boolean;
   distanceKm: number | null;
 }
 
-/** Payload for POST /api/listings/{listingId}/claim — ready for Sprint 7. */
+/** Backwards-compatible alias used by earlier sprints. */
+export type ListingFeedItemDto = LiveListingDto;
+
+/** Payload for POST /api/listings/{listingId}/claim. */
 export interface ClaimListingRequest {
   requestedServings: number;
   assignedVolunteerName: string;
@@ -106,6 +118,7 @@ export interface NgoReservationDto {
   qualityRemarks: string | null;
   claimedAtUtc: string;
   completedAtUtc: string | null;
+  /** Backend name for the pickup countdown deadline (ListingExpiresAtUtc). */
   listingExpiresAtUtc: string;
   pickupAddress: string;
   latitude: number;

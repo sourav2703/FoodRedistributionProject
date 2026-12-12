@@ -1,0 +1,182 @@
+<div class="pickups">
+  @if (loading()) {
+    <div class="pickups__loading" aria-busy="true" aria-label="Loading your pickups">
+      @for (row of [1, 2]; track row) {
+        <div class="surface-card skeleton-card">
+          <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 46%"></span>
+          <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 70%"></span>
+          <span class="skeleton-shimmer skeleton-shimmer--card" style="height: 72px"></span>
+        </div>
+      }
+    </div>
+  } @else {
+    <section class="pickups__section" aria-labelledby="activePickupsHeading">
+      <header class="pickups__head">
+        <h2 id="activePickupsHeading">
+          <i class="pi pi-key" aria-hidden="true"></i>
+          Active pickups
+        </h2>
+        <span class="count-pill">{{ active().length }}</span>
+      </header>
+
+      @if (!active().length) {
+        <div class="empty-state surface-card">
+          <i class="pi pi-key" aria-hidden="true"></i>
+          <h3>No active pickups</h3>
+          <p class="text-sm muted">
+            Claim portions from the live surplus feed. Your 6-digit pickup OTP appears here
+            instantly.
+          </p>
+        </div>
+      } @else {
+        <div class="pickup-grid">
+          @for (reservation of active(); track reservation.id) {
+            <article
+              class="pickup-card pickup-card--active surface-card animate__animated animate__fadeInUp animate__faster"
+            >
+              <header class="pickup-card__head">
+                <div class="pickup-card__title">
+                  <p class="text-xs muted pickup-card__donor">
+                    {{ reservation.donorName }}
+                    @if (reservation.distributingAgencyName) {
+                      <span> · {{ reservation.distributingAgencyName }}</span>
+                    }
+                  </p>
+                  <h3>{{ reservation.listingTitle }}</h3>
+                </div>
+                <div class="pickup-card__timing">
+                  <app-status-badge kind="reservation" [value]="reservation.status" />
+                  <app-countdown-timer [expiresAtUtc]="reservation.listingExpiresAtUtc" />
+                </div>
+              </header>
+
+              <div class="otp-block">
+                <div class="otp-block__text">
+                  <span class="text-xs otp-block__label">Pickup OTP</span>
+                  <strong class="otp-block__code">{{ reservation.pickupOtpCode }}</strong>
+                </div>
+                <p-button
+                  label="Copy OTP"
+                  icon="pi pi-copy"
+                  size="small"
+                  [outlined]="true"
+                  type="button"
+                  (onClick)="copyOtp(reservation)"
+                />
+              </div>
+
+              <div class="pickup-facts">
+                <span class="fact-chip">
+                  <i class="pi pi-users" aria-hidden="true"></i>
+                  {{ reservation.claimedServings }} servings
+                </span>
+                <span class="fact-chip">
+                  <i class="pi pi-user" aria-hidden="true"></i>
+                  {{ reservation.assignedVolunteerName }}
+                </span>
+                <span class="fact-chip">
+                  <i class="pi pi-phone" aria-hidden="true"></i>
+                  {{ reservation.donorPhoneNumber }}
+                </span>
+              </div>
+
+              <p class="pickup-card__address text-sm">
+                <i class="pi pi-map-marker" aria-hidden="true"></i>
+                <span>{{ reservation.pickupAddress }}</span>
+              </p>
+
+              <div class="pickup-card__actions">
+                <p-button
+                  label="Get Directions"
+                  icon="pi pi-directions"
+                  size="small"
+                  [outlined]="true"
+                  type="button"
+                  (onClick)="openDirections(reservation)"
+                />
+                <p-button
+                  label="Cancel Claim"
+                  icon="pi pi-times"
+                  size="small"
+                  severity="danger"
+                  [outlined]="true"
+                  type="button"
+                  [loading]="cancellingId() === reservation.id"
+                  [disabled]="cancellingId() !== null && cancellingId() !== reservation.id"
+                  (onClick)="confirmCancel(reservation)"
+                />
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+
+    <section class="pickups__section" aria-labelledby="historyPickupsHeading">
+      <header class="pickups__head">
+        <h2 id="historyPickupsHeading">
+          <i class="pi pi-history" aria-hidden="true"></i>
+          Completed &amp; stale
+        </h2>
+        <span class="count-pill count-pill--muted">{{ history().length }}</span>
+      </header>
+
+      @if (!history().length) {
+        <div class="empty-state surface-card">
+          <i class="pi pi-history" aria-hidden="true"></i>
+          <h3>No pickup history yet</h3>
+          <p class="text-sm muted">
+            Verified handovers, cancellations and stale rejections are archived here.
+          </p>
+        </div>
+      } @else {
+        <div class="pickup-grid">
+          @for (reservation of history(); track reservation.id) {
+            <article class="pickup-card pickup-card--history surface-card">
+              <header class="pickup-card__head">
+                <div class="pickup-card__title">
+                  <p class="text-xs muted pickup-card__donor">{{ reservation.donorName }}</p>
+                  <h3>{{ reservation.listingTitle }}</h3>
+                </div>
+                <app-status-badge kind="reservation" [value]="reservation.status" />
+              </header>
+
+              <div class="pickup-facts">
+                <span class="fact-chip">
+                  <i class="pi pi-users" aria-hidden="true"></i>
+                  {{ reservation.claimedServings }} servings
+                </span>
+                <span class="fact-chip">
+                  <i class="pi pi-user" aria-hidden="true"></i>
+                  {{ reservation.assignedVolunteerName }}
+                </span>
+              </div>
+
+              <div class="pickup-card__foot">
+                <span [class]="'freshness freshness--' + freshnessTone(reservation)">
+                  <i
+                    class="pi"
+                    [class.pi-verified]="reservation.status === 'PickedUp'"
+                    [class.pi-exclamation-triangle]="reservation.freshnessVerified === false"
+                    [class.pi-info-circle]="reservation.freshnessVerified === null"
+                    aria-hidden="true"
+                  ></i>
+                  {{ freshnessLabel(reservation) }}
+                </span>
+                @if (reservation.completedAtUtc) {
+                  <span class="text-xs muted">
+                    Closed {{ reservation.completedAtUtc | date: 'medium' }}
+                  </span>
+                }
+              </div>
+
+              @if (reservation.qualityRemarks) {
+                <p class="pickup-card__remarks text-sm">“{{ reservation.qualityRemarks }}”</p>
+              }
+            </article>
+          }
+        </div>
+      }
+    </section>
+  }
+</div>

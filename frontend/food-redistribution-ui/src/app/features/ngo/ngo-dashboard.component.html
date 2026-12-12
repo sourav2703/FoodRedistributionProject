@@ -1,0 +1,339 @@
+<section class="ngo-page container">
+  <header class="ngo-header surface-card">
+    <div class="ngo-header__identity">
+      <p class="text-xs muted ngo-header__eyebrow">NGO rescue workspace</p>
+      <h1>{{ ngoName() }}</h1>
+      <p class="text-sm muted ngo-header__agency">{{ agencyName() }}</p>
+
+      <div class="ngo-header__badges">
+        <span class="capacity-badge">
+          <i class="pi pi-users" aria-hidden="true"></i>
+          Max capacity: <strong>{{ maxCapacity() }}</strong> servings
+        </span>
+
+        <span class="live-status" aria-live="polite">
+          <span
+            class="live-pulse-dot"
+            [class.live-pulse-dot--offline]="connectionState() !== 'connected'"
+          ></span>
+          <span class="text-xs">{{ liveLabel() }}</span>
+        </span>
+      </div>
+    </div>
+
+    <div class="ngo-header__actions">
+      <p-button
+        [label]="useGps() ? 'Using Browser GPS' : 'Use My GPS'"
+        icon="pi pi-map-marker"
+        [severity]="useGps() ? 'success' : 'secondary'"
+        [outlined]="!useGps()"
+        [loading]="gpsBusy()"
+        type="button"
+        (onClick)="toggleGps()"
+      />
+      <span class="text-xs muted origin-label">
+        <i class="pi pi-compass" aria-hidden="true"></i>
+        {{ originLabel() }}
+      </span>
+    </div>
+  </header>
+
+  <div class="kpi-grid">
+    <article class="kpi-card surface-card">
+      <span class="kpi-card__icon"><i class="pi pi-bolt" aria-hidden="true"></i></span>
+      <div class="kpi-card__body">
+        <span class="text-xs muted">Live available batches</span>
+        <strong>{{ liveListings().length }}</strong>
+      </div>
+    </article>
+
+    <article class="kpi-card surface-card">
+      <span class="kpi-card__icon"><i class="pi pi-users" aria-hidden="true"></i></span>
+      <div class="kpi-card__body">
+        <span class="text-xs muted">Servings available nearby</span>
+        <strong>{{ servingsAvailable() }}</strong>
+      </div>
+    </article>
+
+    <article class="kpi-card surface-card">
+      <span class="kpi-card__icon"><i class="pi pi-key" aria-hidden="true"></i></span>
+      <div class="kpi-card__body">
+        <span class="text-xs muted">Active pickups</span>
+        <strong>{{ activePickups() }}</strong>
+      </div>
+    </article>
+
+    <article class="kpi-card surface-card">
+      <span class="kpi-card__icon"><i class="pi pi-heart" aria-hidden="true"></i></span>
+      <div class="kpi-card__body">
+        <span class="text-xs muted">Completed rescues</span>
+        <strong>{{ completedRescues() }}</strong>
+      </div>
+    </article>
+  </div>
+
+  <p-tabs [(value)]="activeTab" [scrollable]="true">
+    <p-tablist>
+      <p-tab value="feed">
+        <i class="pi pi-bolt" aria-hidden="true"></i>
+        Live Surplus Feed
+        <span class="tab-count">{{ liveListings().length }}</span>
+      </p-tab>
+      <p-tab value="pickups">
+        <i class="pi pi-key" aria-hidden="true"></i>
+        My Pickups &amp; OTPs
+        <span class="tab-count">{{ activePickups() }}</span>
+      </p-tab>
+    </p-tablist>
+
+    <p-tabpanels>
+      <p-tabpanel value="feed">
+        <div class="feed-toolbar surface-card">
+          <div class="feed-toolbar__filters">
+            <label class="filter-field">
+              <span class="filter-field__label">Category</span>
+              <p-select
+                [options]="categoryOptions"
+                optionLabel="label"
+                optionValue="value"
+                [ngModel]="category()"
+                (ngModelChange)="onCategoryChange($event)"
+                inputId="categoryFilter"
+                appendTo="body"
+                styleClass="filter-select"
+              />
+            </label>
+
+            <label class="filter-field">
+              <span class="filter-field__label">Sort by</span>
+              <p-select
+                [options]="sortOptions"
+                optionLabel="label"
+                optionValue="value"
+                [ngModel]="sortBy()"
+                (ngModelChange)="onSortChange($event)"
+                inputId="sortFilter"
+                appendTo="body"
+                styleClass="filter-select"
+              />
+            </label>
+          </div>
+
+          <div class="feed-toolbar__actions">
+            <p-button
+              label="Refresh"
+              icon="pi pi-refresh"
+              size="small"
+              [outlined]="true"
+              [loading]="loadingFeed()"
+              type="button"
+              (onClick)="refreshNow()"
+            />
+
+            <div class="view-toggle" role="group" aria-label="Choose feed view">
+              <p-button
+                label="List"
+                icon="pi pi-list"
+                size="small"
+                [outlined]="viewMode() !== 'list'"
+                [severity]="viewMode() === 'list' ? 'primary' : 'secondary'"
+                type="button"
+                (onClick)="setView('list')"
+              />
+              <p-button
+                label="Map"
+                icon="pi pi-map"
+                size="small"
+                [outlined]="viewMode() !== 'map'"
+                [severity]="viewMode() === 'map' ? 'primary' : 'secondary'"
+                type="button"
+                (onClick)="setView('map')"
+              />
+            </div>
+          </div>
+        </div>
+
+        @if (loadingFeed()) {
+          <div class="feed-grid" aria-busy="true" aria-label="Loading live surplus batches">
+            @for (row of [1, 2, 3]; track row) {
+              <div class="surface-card skeleton-card">
+                <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 46%"></span>
+                <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 78%"></span>
+                <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 100%"></span>
+                <span class="skeleton-shimmer skeleton-shimmer--card"></span>
+              </div>
+            }
+          </div>
+        } @else if (feedError()) {
+          <div class="empty-state surface-card">
+            <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+            <h3>Could not load the live feed</h3>
+            <p class="text-sm muted">{{ feedError() }}</p>
+            <p-button
+              label="Retry"
+              icon="pi pi-refresh"
+              type="button"
+              (onClick)="loadFeed()"
+            />
+          </div>
+        } @else if (!liveListings().length) {
+          <div class="empty-state surface-card">
+            <i class="pi pi-inbox" aria-hidden="true"></i>
+            <h3>{{ isFiltered() ? 'No batches match this filter' : 'No active surplus right now' }}</h3>
+            <p class="text-sm muted">
+              {{ isFiltered()
+                ? 'Try another food category or clear the filter to see every nearby batch.'
+                : 'Verified donors nearby have no live batches yet. New surplus appears here instantly.' }}
+            </p>
+            @if (isFiltered()) {
+              <p-button
+                label="Clear category filter"
+                icon="pi pi-filter-slash"
+                type="button"
+                (onClick)="onCategoryChange('all')"
+              />
+            }
+          </div>
+        } @else if (viewMode() === 'map') {
+          <app-ngo-live-map
+            [listings]="liveListings()"
+            [originLatitude]="origin().latitude"
+            [originLongitude]="origin().longitude"
+            (claim)="openClaim($event)"
+          />
+        } @else {
+          <div class="feed-grid">
+            @for (listing of liveListings(); track listing.id) {
+              <article
+                class="feed-card surface-card animate__animated animate__fadeInUp animate__faster"
+                [class.feed-card--new]="isNew(listing.id)"
+              >
+                <header class="feed-card__head">
+                  <div class="feed-card__badges">
+                    <app-status-badge kind="listing" [value]="listing.status" />
+                    <span class="category-chip">{{ categoryLabel(listing.foodCategory) }}</span>
+                  </div>
+                  <app-countdown-timer [expiresAtUtc]="listing.expiresAtUtc" />
+                </header>
+
+                <h2>{{ listing.title }}</h2>
+                <p class="feed-card__description text-sm">{{ listing.description }}</p>
+
+                <div class="feed-card__donor">
+                  <span class="feed-card__donor-name">
+                    <i class="pi pi-shop" aria-hidden="true"></i>
+                    {{ listing.donorName }}
+                  </span>
+
+                  <span
+                    class="hygiene-star"
+                    [class.hygiene-star--good]="hygieneTone(listing.donorHygieneScore) === 'good'"
+                    [class.hygiene-star--fair]="hygieneTone(listing.donorHygieneScore) === 'fair'"
+                    [class.hygiene-star--poor]="hygieneTone(listing.donorHygieneScore) === 'poor'"
+                    [attr.aria-label]="'Donor hygiene score ' + listing.donorHygieneScore + ' out of 100'"
+                  >
+                    <i class="pi pi-star-fill" aria-hidden="true"></i>
+                    <strong>{{ hygieneOutOfFive(listing.donorHygieneScore) }}</strong>
+                    <span class="hygiene-star__out">/ 5</span>
+                  </span>
+                </div>
+
+                <div class="feed-card__meta">
+                  <app-status-badge kind="storage" [value]="listing.storageCondition" />
+
+                  @if (listing.hygieneConfirmed) {
+                    <span class="hygiene-shield">
+                      <i class="pi pi-shield" aria-hidden="true"></i>
+                      Hygiene confirmed
+                    </span>
+                  } @else {
+                    <span class="hygiene-unconfirmed">
+                      <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+                      Hygiene not confirmed
+                    </span>
+                  }
+                </div>
+
+                <div class="feed-card__distance">
+                  <span class="distance-pill">
+                    <i class="pi pi-map-marker" aria-hidden="true"></i>
+                    {{ distanceLabel(listing) }}
+                  </span>
+                  <span
+                    class="servings-pill"
+                    [class.servings-pill--split]="listing.status === 'PartiallyReserved'"
+                  >
+                    <i class="pi pi-users" aria-hidden="true"></i>
+                    {{ listing.remainingServings }} / {{ listing.totalServings }} servings
+                  </span>
+                </div>
+
+                <div class="feed-card__servings">
+                  <div class="feed-card__servings-head">
+                    <span class="text-xs muted">{{ remainingPercent(listing) }}% still available</span>
+                    <span class="text-xs muted">
+                      {{ listing.remainingServings }} left
+                    </span>
+                  </div>
+                  <p-progressBar
+                    [value]="remainingPercent(listing)"
+                    [showValue]="false"
+                    [style]="{ height: '8px' }"
+                  />
+                  @if (listing.status === 'PartiallyReserved') {
+                    <span class="split-note text-xs">
+                      <i class="pi pi-chart-pie" aria-hidden="true"></i>
+                      Split claim in progress · {{ reservedServings(listing) }} servings reserved
+                    </span>
+                  }
+                </div>
+
+                <p class="feed-card__address text-sm">
+                  <i class="pi pi-map-marker" aria-hidden="true"></i>
+                  <span>{{ listing.pickupAddress }}</span>
+                </p>
+
+                <footer class="feed-card__foot">
+                  <span class="text-xs muted feed-card__prepared">
+                    Prepared {{ listing.preparedAtUtc | date: 'shortTime' }}
+                  </span>
+
+                  <div class="feed-card__cta">
+                    <p-button
+                      label="Claim Portions"
+                      icon="pi pi-plus-circle"
+                      type="button"
+                      [disabled]="claimLimit(listing) < 1"
+                      (onClick)="openClaim(listing)"
+                    />
+                    @if (claimLimit(listing) < 1) {
+                      <span class="text-xs muted">No claimable capacity</span>
+                    }
+                  </div>
+                </footer>
+              </article>
+            }
+          </div>
+        }
+      </p-tabpanel>
+
+      <p-tabpanel value="pickups">
+        <app-ngo-reservations
+          [reservations]="reservations()"
+          [loading]="loadingReservations()"
+          (changed)="onReservationsChanged()"
+        />
+      </p-tabpanel>
+    </p-tabpanels>
+  </p-tabs>
+
+  <app-claim-batch-dialog
+    [(visible)]="claimDialogVisible"
+    [listing]="claimTarget()"
+    (claimed)="onClaimed($event)"
+    (conflict)="onClaimConflict()"
+    (goToPickups)="goToPickups()"
+  />
+
+  <p-confirmDialog />
+</section>
