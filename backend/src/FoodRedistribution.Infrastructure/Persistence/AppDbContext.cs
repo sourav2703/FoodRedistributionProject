@@ -1,3 +1,4 @@
+using System.Data;
 using FoodRedistribution.Application.Common.Interfaces;
 using FoodRedistribution.Domain.Entities;
 using FoodRedistribution.Domain.Exceptions;
@@ -40,6 +41,21 @@ public class AppDbContext : DbContext, IApplicationDbContext
     {
         EnsureAuditLogsAreAppendOnly();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    public async Task<ITransactionScope> BeginTransactionAsync(CancellationToken cancellationToken = default)
+    {
+        // The InMemory provider used by unit tests has no transaction support.
+        if (Database.ProviderName?.Contains("InMemory", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            return NoOpTransactionScope.Instance;
+        }
+
+        var transaction = await Database.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted,
+            cancellationToken);
+
+        return new EfTransactionScope(transaction);
     }
 
     /// <summary>

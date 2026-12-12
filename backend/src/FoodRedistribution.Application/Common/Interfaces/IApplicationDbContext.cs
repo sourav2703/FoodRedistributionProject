@@ -13,4 +13,10 @@ public interface IApplicationDbContext
     DbSet<AuditLog> AuditLogs { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Opens a database transaction for atomic write paths (claims, handovers, cancellations).
+    /// Providers without transaction support return a no-op scope.
+    /// </summary>
+    Task<ITransactionScope> BeginTransactionAsync(CancellationToken cancellationToken = default);
 }

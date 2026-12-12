@@ -95,4 +95,44 @@ internal static class ApiTestHelpers
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return document.RootElement.Clone();
     }
+
+    public static object BuildListingPayload(
+        int totalServings = 50,
+        string title = "Surplus lunch",
+        string foodCategory = "CookedMeals",
+        string storageCondition = "HotPacked",
+        double latitude = 22.5867,
+        double longitude = 88.4172,
+        DateTime? preparedAtUtc = null,
+        DateTime? expiresAtUtc = null,
+        bool hygieneConfirmed = true)
+    {
+        var preparedAt = preparedAtUtc ?? DateTime.UtcNow;
+        var expiresAt = expiresAtUtc ?? preparedAt.AddHours(4);
+
+        return new
+        {
+            title,
+            description = "Freshly prepared surplus meals for redistribution.",
+            foodCategory,
+            totalServings,
+            storageCondition,
+            hygieneConfirmed,
+            preparedAtUtc = preparedAt,
+            expiresAtUtc = expiresAt,
+            pickupAddress = "Salt Lake Sector V, Kolkata",
+            latitude,
+            longitude
+        };
+    }
+
+    public static async Task<HttpClient> CreateAuthorizedClientForUserAsync(
+        ApiFactory factory,
+        string email,
+        string password = ApiFactory.DefaultPassword)
+    {
+        using var tokenClient = factory.CreateClient();
+        var login = await LoginAsync(tokenClient, email, password);
+        return CreateAuthorizedClient(factory, GetString(login, "accessToken"));
+    }
 }

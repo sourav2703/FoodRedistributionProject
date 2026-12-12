@@ -1,0 +1,319 @@
+using FoodRedistribution.Application.Common.Auditing;
+using FoodRedistribution.Application.Common.Geo;
+using FoodRedistribution.Application.Common.Interfaces;
+using FoodRedistribution.Application.DTOs.Listings;
+using FoodRedistribution.Application.DTOs.Realtime;
+using FoodRedistribution.Domain.Entities;
+using FoodRedistribution.Domain.Enums;
+using FoodRedistribution.Domain.Exceptions;
+using Microsoft.EntityFrameworkCore;
+
+namespace FoodRedistribution.Application.Features.Listings;
+
+/// <summary>Surplus listing creation, the NGO live feed and the donor's own listing view.</summary>
+public class ListingService
+{
+    private const int Nearest = 0;
+    private const int ExpiringSoonest = 1;
+
+    private readonly IApplicationDbContext _db;
+    private readonly IDateTimeProvider _clock;
+    private readonly IRealTimeNotifier _notifier;
+
+    public ListingService(
+        IApplicationDbContext db,
+        IDateTimeProvider clock,
+        IRealTimeNotifier notifier)
+    {
+        _db = db;
+        _clock = clock;
+        _notifier = notifier;
+    }
+
+    public async Task<DonorListingDto> CreateAsync(
+        Guid donorId,
+        CreateListingRequest request,
+        string? ipAddress,
+        CancellationToken cancellationToken = default)
+    {
+        var donor = await RequireApprovedActiveAsync(donorId, UserRole.FoodDonor, cancellationToken);
+        var now = _clock.UtcNow;
+
+        var listing = new FoodListing
+        {
+            DonorId = donor.Id,
+            Title = request.Title.Trim(),
+            Description = request.Description.Trim(),
+            FoodCategory = request.FoodCategory,
+            TotalServings = request.TotalServings,
+            RemainingServings = request.TotalServings,
+            StorageCondition = request.StorageCondition,
+            HygieneConfirmed = request.HygieneConfirmed,
+            PreparedAtUtc = NormalizeUtc(request.PreparedAtUtc),
+            ExpiresAtUtc = NormalizeUtc(request.ExpiresAtUtc),
+            PickupAddress = request.PickupAddress.Trim(),
+            Latitude = request.Latitude,
+            Longitude = request.Longitude,
+            Status = ListingStatus.Available,
+            CreatedAtUtc = now
+        };
+
+        _db.FoodListings.Add(listing);
+        _db.AuditLogs.Add(AuditLogFactory.Create(
+            actorUserId: donor.Id,
+            actorRole: donor.Role.ToString(),
+            action: "ListingCreated",
+            entityType: nameof(FoodListing),
+            entityId: listing.Id,
+            details: new
+            {
+                totalServings = listing.TotalServings,
+                foodCategory = listing.FoodCategory.ToString(),
+                expiresAtUtc = listing.ExpiresAtUtc
+            },
+            ipAddress: ipAddress,
+            createdAtUtc: now));
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        // Broadcast strictly after the write commits.
+        await _notifier.NotifyNewListingAvailable(
+            new NewListingAvailableEvent(
+                listing.Id,
+                listing.Title,
+                listing.FoodCategory,
+                listing.TotalServings,
+                listing.RemainingServings,
+                listing.StorageCondition,
+                listing.ExpiresAtUtc,
+                listing.PickupAddress,
+                listing.Latitude,
+                listing.Longitude),
+            cancellationToken);
+
+        return MapDonorListing(listing);
+    }
+
+    public async Task<IReadOnlyList<ListingFeedItemDto>> GetLiveAsync(
+        Guid ngoId,
+        double? latitude,
+        double? longitude,
+        FoodCategory? category,
+        string? sortBy,
+        CancellationToken cancellationToken = default)
+    {
+        var ngo = await RequireApprovedActiveAsync(ngoId, UserRole.VerifiedNGO, cancellationToken);
+        var origin = ResolveOrigin(ngo, latitude, longitude);
+        var sort = ParseSort(sortBy);
+        var now = _clock.UtcNow;
+
+        var query = _db.FoodListings
+            .AsNoTracking()
+            .Include(l => l.Donor)
+            .Where(l => l.RemainingServings > 0
+                        && l.ExpiresAtUtc > now
+                        && (l.Status == ListingStatus.Available
+                            || l.Status == ListingStatus.PartiallyReserved));
+
+        if (category.HasValue)
+        {
+            query = query.Where(l => l.FoodCategory == category.Value);
+        }
+
+        var listings = await query.ToListAsync(cancellationToken);
+
+        var projected = listings
+            .Select(l => MapFeedItem(l, origin))
+            .ToList();
+
+        return sort == ExpiringSoonest
+            ? projected.OrderBy(i => i.ExpiresAtUtc).ToList()
+            : projected
+                .OrderBy(i => i.DistanceKm ?? double.MaxValue)
+                .ThenBy(i => i.ExpiresAtUtc)
+                .ToList();
+    }
+
+    public async Task<IReadOnlyList<DonorListingDto>> GetMineAsync(
+        Guid donorId,
+        CancellationToken cancellationToken = default)
+    {
+        await RequireApprovedActiveAsync(donorId, UserRole.FoodDonor, cancellationToken);
+
+        var listings = await _db.FoodListings
+            .AsNoTracking()
+            .Include(l => l.Reservations)
+            .ThenInclude(r => r.Ngo)
+            .Where(l => l.DonorId == donorId)
+            .OrderByDescending(l => l.CreatedAtUtc)
+            .ToListAsync(cancellationToken);
+
+        return listings.Select(MapDonorListing).ToList();
+    }
+
+    internal static async Task<User> RequireApprovedActiveAsync(
+        IApplicationDbContext db,
+        Guid userId,
+        UserRole expectedRole,
+        CancellationToken cancellationToken)
+    {
+        var user = await db.Users
+            .SingleOrDefaultAsync(u => u.Id == userId, cancellationToken)
+            ?? throw new ForbiddenAccessException("The authenticated account no longer exists.")
+            {
+                Code = "ACCOUNT_NOT_FOUND"
+            };
+
+        if (user.Role != expectedRole)
+        {
+            throw new ForbiddenAccessException($"This operation requires the {expectedRole} role.")
+            {
+                Code = "FORBIDDEN_ROLE"
+            };
+        }
+
+        if (!user.IsActive)
+        {
+            throw new ForbiddenAccessException("This account has been deactivated.")
+            {
+                Code = "ACCOUNT_INACTIVE"
+            };
+        }
+
+        if (user.VerificationStatus != VerificationStatus.Approved)
+        {
+            throw new ForbiddenAccessException(
+                "This account must be approved before it can perform this operation.")
+            {
+                Code = user.VerificationStatus == VerificationStatus.Pending
+                    ? "ACCOUNT_PENDING"
+                    : "ACCOUNT_REJECTED"
+            };
+        }
+
+        return user;
+    }
+
+    private async Task<User> RequireApprovedActiveAsync(
+        Guid userId,
+        UserRole expectedRole,
+        CancellationToken cancellationToken) =>
+        await RequireApprovedActiveAsync(_db, userId, expectedRole, cancellationToken);
+
+    private static (double Latitude, double Longitude)? ResolveOrigin(
+        User ngo,
+        double? latitude,
+        double? longitude)
+    {
+        if (latitude.HasValue ^ longitude.HasValue)
+        {
+            throw new DomainException("'lat' and 'lng' must be supplied together.")
+            {
+                Code = "INVALID_COORDINATES"
+            };
+        }
+
+        if (latitude.HasValue && longitude.HasValue)
+        {
+            return (latitude.Value, longitude.Value);
+        }
+
+        return ngo.Latitude.HasValue && ngo.Longitude.HasValue
+            ? (ngo.Latitude.Value, ngo.Longitude.Value)
+            : null;
+    }
+
+    private static int ParseSort(string? sortBy)
+    {
+        if (string.IsNullOrWhiteSpace(sortBy))
+        {
+            return Nearest;
+        }
+
+        return sortBy.Trim().ToLowerInvariant() switch
+        {
+            "nearest" => Nearest,
+            "expiringsoonest" => ExpiringSoonest,
+            _ => throw new DomainException("sortBy must be 'nearest' or 'expiringSoonest'.")
+            {
+                Code = "INVALID_SORT"
+            }
+        };
+    }
+
+    private static ListingFeedItemDto MapFeedItem(
+        FoodListing listing,
+        (double Latitude, double Longitude)? origin)
+    {
+        double? distanceKm = origin is null
+            ? null
+            : Math.Round(
+                GeoDistance.CalculateKm(
+                    origin.Value.Latitude,
+                    origin.Value.Longitude,
+                    listing.Latitude,
+                    listing.Longitude),
+                2);
+
+        return new ListingFeedItemDto(
+            listing.Id,
+            listing.Title,
+            listing.Description,
+            listing.FoodCategory,
+            listing.TotalServings,
+            listing.RemainingServings,
+            listing.StorageCondition,
+            listing.PreparedAtUtc,
+            listing.ExpiresAtUtc,
+            listing.PickupAddress,
+            listing.Latitude,
+            listing.Longitude,
+            listing.Status,
+            listing.DonorId,
+            listing.Donor.FullName,
+            distanceKm);
+    }
+
+    private static DonorListingDto MapDonorListing(FoodListing listing) =>
+        new(
+            listing.Id,
+            listing.Title,
+            listing.Description,
+            listing.FoodCategory,
+            listing.TotalServings,
+            listing.RemainingServings,
+            listing.StorageCondition,
+            listing.PreparedAtUtc,
+            listing.ExpiresAtUtc,
+            listing.PickupAddress,
+            listing.Latitude,
+            listing.Longitude,
+            listing.Status,
+            listing.CreatedAtUtc,
+            listing.Reservations
+                .OrderByDescending(r => r.ClaimedAtUtc)
+                .Select(MapDonorReservation)
+                .ToList());
+
+    internal static DonorReservationDto MapDonorReservation(Reservation reservation) =>
+        new(
+            reservation.Id,
+            reservation.NgoId,
+            reservation.Ngo?.FullName ?? string.Empty,
+            reservation.Ngo?.DistributingAgencyName,
+            reservation.ClaimedServings,
+            reservation.AssignedVolunteerName,
+            reservation.Status,
+            reservation.FreshnessVerified,
+            reservation.QualityRemarks,
+            reservation.ClaimedAtUtc,
+            reservation.CompletedAtUtc);
+
+    private static DateTime NormalizeUtc(DateTime value) =>
+        value.Kind switch
+        {
+            DateTimeKind.Utc => value,
+            DateTimeKind.Local => value.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
+        };
+}

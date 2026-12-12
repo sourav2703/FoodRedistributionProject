@@ -131,7 +131,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         VerificationStatus verificationStatus,
         string? email = null,
         bool isActive = true,
-        string password = DefaultPassword)
+        string password = DefaultPassword,
+        int? maxServingCapacity = null,
+        double? latitude = null,
+        double? longitude = null)
     {
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -150,7 +153,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             FssaiLicenseNumber = role == UserRole.FoodDonor ? "FSSAI-TEST-1" : null,
             NgoRegistrationNumber = role == UserRole.VerifiedNGO ? "NGO-TEST-1" : null,
             DistributingAgencyName = role == UserRole.VerifiedNGO ? "Test Agency" : null,
-            MaxServingCapacity = role == UserRole.VerifiedNGO ? 100 : null
+            MaxServingCapacity = role == UserRole.VerifiedNGO ? maxServingCapacity ?? 100 : null,
+            Latitude = latitude,
+            Longitude = longitude
         };
 
         db.Users.Add(user);

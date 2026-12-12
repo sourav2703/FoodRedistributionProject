@@ -2,11 +2,14 @@ using System.Text;
 using System.Text.Json.Serialization;
 using FluentValidation.AspNetCore;
 using FoodRedistribution.API.Authorization;
+using FoodRedistribution.API.Hubs;
 using FoodRedistribution.API.Middleware;
+using FoodRedistribution.API.Realtime;
 using FoodRedistribution.API.Services;
 using FoodRedistribution.Application;
 using FoodRedistribution.Application.Common.Interfaces;
 using FoodRedistribution.Infrastructure;
+using FoodRedistribution.Infrastructure.BackgroundJobs;
 using FoodRedistribution.Infrastructure.Identity;
 using FoodRedistribution.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -43,6 +46,22 @@ try
         });
 
     builder.Services.AddFluentValidationAutoValidation();
+
+    builder.Services.AddSignalR()
+        .AddJsonProtocol(options =>
+        {
+            // Enums travel as strings on SignalR payloads, matching the REST contract.
+            options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+        });
+
+    builder.Services.AddScoped<IRealTimeNotifier, SignalRRealTimeNotifier>();
+
+    // The expiry worker is disabled under the integration test host, where it would race
+    // with tests that deliberately create overdue rows.
+    if (!builder.Environment.IsEnvironment("Testing"))
+    {
+        builder.Services.AddHostedService<ListingExpiryBackgroundService>();
+    }
 
     builder.Services.AddHttpContextAccessor();
     builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
@@ -117,6 +136,24 @@ try
                 NameClaimType = "name",
                 RoleClaimType = "role"
             };
+
+            // WebSocket clients cannot send Authorization headers, so SignalR negotiates the
+            // access token via the query string.
+            options.Events = new JwtBearerEvents
+            {
+                OnMessageReceived = context =>
+                {
+                    var accessToken = context.Request.Query["access_token"];
+
+                    if (!string.IsNullOrEmpty(accessToken)
+                        && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                    {
+                        context.Token = accessToken;
+                    }
+
+                    return Task.CompletedTask;
+                }
+            };
         });
 
     builder.Services.AddAuthorization(options =>
@@ -158,6 +195,7 @@ try
     app.UseAuthorization();
 
     app.MapControllers();
+    app.MapHub<FoodDispatchHub>("/hubs/food-rescue");
 
     app.MapGet("/api/health", () => Results.Ok(new
     {

@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddSingleton<IDateTimeProvider, SystemClock>();
 
         services.AddSingleton<IPasswordHasher, BcryptPasswordHasher>();
+        services.AddSingleton<IOtpGenerator, CryptoOtpGenerator>();
         services.AddScoped<ITokenService, JwtTokenService>();
         services.AddScoped<DefaultAdminSeeder>();
 
