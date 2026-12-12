@@ -1,0 +1,135 @@
+<section class="auth-page">
+  <div class="auth-layout">
+    <aside class="auth-hero" aria-label="About the portal">
+      <div class="auth-hero__badge">
+        <span class="live-pulse-dot" aria-hidden="true"></span>
+        Real-time surplus rescue
+      </div>
+      <h1 class="auth-hero__title">Good food deserves a second table.</h1>
+      <p class="auth-hero__copy">
+        Food Rescue Kolkata connects hotels, kitchens and bakeries with verified NGOs so surplus
+        meals reach people, not landfills.
+      </p>
+      <ul class="auth-hero__points">
+        <li><i class="pi pi-bolt" aria-hidden="true"></i> Live surplus alerts across the city</li>
+        <li><i class="pi pi-verified" aria-hidden="true"></i> FSSAI &amp; NGO KYC verification</li>
+        <li><i class="pi pi-map-marker" aria-hidden="true"></i> Map-based pickup matching</li>
+      </ul>
+    </aside>
+
+    <p-card styleClass="auth-card" [class.shake-error]="shake()">
+      <ng-template #header>
+        <div class="auth-card__header">
+          <span class="auth-card__logo" aria-hidden="true"><i class="pi pi-heart-fill"></i></span>
+          <div>
+            <h2 class="auth-card__title">Sign in</h2>
+            <p class="auth-card__subtitle muted text-sm">Welcome back to the rescue network.</p>
+          </div>
+        </div>
+      </ng-template>
+
+      <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+        @if (errorMessage()) {
+          <div class="auth-error" role="alert">
+            <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+            <span>{{ errorMessage() }}</span>
+          </div>
+        }
+
+        <div class="form-field">
+          <label for="email">Email address</label>
+          <input
+            pInputText
+            id="email"
+            type="email"
+            formControlName="email"
+            autocomplete="email"
+            inputmode="email"
+            placeholder="you@kitchen.com"
+            [attr.aria-invalid]="form.controls.email.invalid && form.controls.email.touched"
+            [attr.aria-describedby]="form.controls.email.touched && form.controls.email.invalid ? 'email-error' : null" />
+          @if (form.controls.email.touched && form.controls.email.invalid) {
+            <span class="field-error" id="email-error">
+              @if (form.controls.email.hasError('required')) {
+                Email is required.
+              } @else {
+                Enter a valid email address.
+              }
+            </span>
+          }
+        </div>
+
+        <div class="form-field">
+          <label for="password">Password</label>
+          <div class="password-wrap">
+            <input
+              pInputText
+              id="password"
+              class="w-full password-input"
+              [type]="showPassword() ? 'text' : 'password'"
+              formControlName="password"
+              autocomplete="current-password"
+              placeholder="Your password"
+              [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid" />
+            <button
+              type="button"
+              class="password-toggle"
+              [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+              [attr.aria-pressed]="showPassword()"
+              (click)="togglePasswordVisibility()">
+              <i [class]="showPassword() ? 'pi pi-eye-slash' : 'pi pi-eye'" aria-hidden="true"></i>
+            </button>
+          </div>
+          @if (form.controls.password.touched && form.controls.password.invalid) {
+            <span class="field-error">Password is required.</span>
+          }
+        </div>
+
+        <button
+          pButton
+          type="submit"
+          class="w-full auth-submit"
+          icon="pi pi-sign-in"
+          label="Sign in"
+          [loading]="submitting()"
+          [disabled]="submitting()"></button>
+      </form>
+
+      <p class="auth-switch text-sm text-center">
+        New donor or NGO? <a routerLink="/register">Create an account</a>
+      </p>
+
+      <div class="demo">
+        <button
+          type="button"
+          class="demo__toggle"
+          [attr.aria-expanded]="showDemo()"
+          aria-controls="demo-section"
+          (click)="showDemo.set(!showDemo())">
+          <span><i class="pi pi-sparkles" aria-hidden="true"></i> Quick Demo Login</span>
+          <i class="pi" [class.pi-chevron-down]="!showDemo()" [class.pi-chevron-up]="showDemo()" aria-hidden="true"></i>
+        </button>
+
+        @if (showDemo()) {
+          <div id="demo-section" class="demo__body animate__animated animate__fadeIn">
+            <p class="text-xs muted demo__note">
+              Seeded Kolkata accounts — click any role to fill both the email and password.
+            </p>
+
+            <div class="demo__accounts">
+              @for (account of demoAccounts; track account.email) {
+                <button
+                  type="button"
+                  class="demo__account"
+                  (click)="useDemoAccount(account)">
+                  <span class="demo__account-label">{{ account.label }}</span>
+                  <span class="demo__account-hint">{{ account.hint }}</span>
+                </button>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    </p-card>
+  </div>
+</section>

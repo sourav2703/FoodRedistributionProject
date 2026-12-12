@@ -12,7 +12,8 @@ namespace FoodRedistribution.Infrastructure.Persistence;
 /// Development-only, idempotent demo data set: realistic Kolkata accounts, placeholder KYC
 /// documents, listings, split claims, OTP handovers, a stale rejection and an audit history so
 /// every admin/donor/NGO screen is populated on a fresh database. Running it twice is a no-op.
-/// Demo passwords are read from user-secrets/environment (<c>Seed:*Password</c>), never source.
+/// Demo passwords are fixed local-development constants (see the <c>*DemoPassword</c> fields)
+/// so the Quick Demo Login buttons work without extra secrets configuration.
 /// </summary>
 public class DbInitializer
 {
@@ -30,6 +31,12 @@ public class DbInitializer
 
     public const string RejectedNgoReason = "Uploaded registration document is blurry";
 
+    // Fixed local-development credentials for the seeded demo accounts (Development-only data).
+    // Keep these in sync with the Quick Demo Login buttons in the Angular client.
+    public const string AdminDemoPassword = "Admin@123";
+    public const string DonorDemoPassword = "Donor@123";
+    public const string NgoDemoPassword = "Ngo@123";
+
     private static readonly byte[] OnePixelPng = Convert.FromBase64String(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
 
@@ -37,7 +44,6 @@ public class DbInitializer
     private readonly IPasswordHasher _passwordHasher;
     private readonly IFileStorageService _fileStorage;
     private readonly IDateTimeProvider _clock;
-    private readonly IConfiguration _configuration;
 
     public DbInitializer(
         AppDbContext db,
@@ -50,29 +56,22 @@ public class DbInitializer
         _passwordHasher = passwordHasher;
         _fileStorage = fileStorage;
         _clock = clock;
-        _configuration = configuration;
+
+        // Retained so existing bootstrapping/tests keep the same constructor shape; demo
+        // passwords are now fixed Development constants rather than configuration values.
+        _ = configuration;
     }
 
     /// <returns><c>true</c> when demo data was created; <c>false</c> when it already existed.</returns>
     public async Task<bool> SeedAsync(CancellationToken cancellationToken = default)
     {
-        var alreadySeeded =
-            await _db.Users.AnyAsync(u => u.Email == Donor1Email, cancellationToken)
-            && await _db.FoodListings.AnyAsync(cancellationToken);
-
-        if (alreadySeeded)
-        {
-            return false;
-        }
-
         var now = _clock.UtcNow;
-        var adminPassword = RequirePassword("Admin");
-        var donorPassword = RequirePassword("Donor");
-        var ngoPassword = RequirePassword("Ngo");
 
+        // Passwords are resolved lazily, only when a missing demo account actually has to be
+        // created, so an already-complete database still boots without the seed secrets.
         var admin = await EnsureUserAsync(
             AdminEmail,
-            () => BuildAdmin(adminPassword),
+            () => BuildAdmin(AdminDemoPassword),
             cancellationToken);
 
         var donor1 = await EnsureUserAsync(
@@ -80,7 +79,7 @@ public class DbInitializer
             () => BuildDonor(
                 "Salt Lake Grand Banquet",
                 Donor1Email,
-                donorPassword,
+                DonorDemoPassword,
                 admin.Id,
                 "10024051000021",
                 "19AABCU9603R1ZM",
@@ -95,7 +94,7 @@ public class DbInitializer
             () => BuildDonor(
                 "Park Street Heritage Kitchen",
                 Donor2Email,
-                donorPassword,
+                DonorDemoPassword,
                 admin.Id,
                 "10024051000022",
                 "19AAACR5055K1Z5",
@@ -110,7 +109,7 @@ public class DbInitializer
             () => BuildNgo(
                 "Kolkata Hunger Relief Foundation",
                 Ngo1Email,
-                ngoPassword,
+                NgoDemoPassword,
                 admin.Id,
                 "WB/2024/0123456",
                 "Kolkata Hunger Relief Field Team",
@@ -125,7 +124,7 @@ public class DbInitializer
             () => BuildNgo(
                 "Bengal Community Kitchen Network",
                 Ngo2Email,
-                ngoPassword,
+                NgoDemoPassword,
                 admin.Id,
                 "WB/2023/0987654",
                 "Bengal Community Kitchen Network",
@@ -140,7 +139,7 @@ public class DbInitializer
             () => BuildPendingDonor(
                 "Ballygunge Catering Collective",
                 PendingDonor1Email,
-                donorPassword,
+                DonorDemoPassword,
                 now,
                 "10024051000031",
                 22.5240,
@@ -152,7 +151,7 @@ public class DbInitializer
             () => BuildPendingDonor(
                 "New Town Cloud Kitchen",
                 PendingDonor2Email,
-                donorPassword,
+                DonorDemoPassword,
                 now,
                 "10024051000032",
                 22.5800,
@@ -164,7 +163,7 @@ public class DbInitializer
             () => BuildPendingNgo(
                 "Howrah Food Bridge Trust",
                 PendingNgo1Email,
-                ngoPassword,
+                NgoDemoPassword,
                 now,
                 "WB/2024/0456789",
                 "Howrah Food Bridge Volunteers",
@@ -178,7 +177,7 @@ public class DbInitializer
             () => BuildPendingNgo(
                 "Salt Lake Sunday Soup Kitchen",
                 PendingNgo2Email,
-                ngoPassword,
+                NgoDemoPassword,
                 now,
                 "WB/2024/0567890",
                 "Salt Lake Sunday Soup Kitchen",
@@ -189,13 +188,27 @@ public class DbInitializer
 
         var rejectedNgo = await EnsureUserAsync(
             RejectedNgoEmail,
-            () => BuildRejectedNgo(ngoPassword, now, admin.Id),
+            () => BuildRejectedNgo(NgoDemoPassword, now, admin.Id),
             cancellationToken);
 
         var deactivatedDonor = await EnsureUserAsync(
             DeactivatedDonorEmail,
-            () => BuildDeactivatedDonor(donorPassword, now, admin.Id),
+            () => BuildDeactivatedDonor(DonorDemoPassword, now, admin.Id),
             cancellationToken);
+
+        // Databases seeded by earlier sprints may hold a different password hash (or a hash from
+        // stale user-secrets). Re-align every demo account with the fixed local credentials.
+        SyncDemoPassword(admin, AdminDemoPassword);
+        SyncDemoPassword(donor1, DonorDemoPassword);
+        SyncDemoPassword(donor2, DonorDemoPassword);
+        SyncDemoPassword(ngo1, NgoDemoPassword);
+        SyncDemoPassword(ngo2, NgoDemoPassword);
+        SyncDemoPassword(pendingDonor1, DonorDemoPassword);
+        SyncDemoPassword(pendingDonor2, DonorDemoPassword);
+        SyncDemoPassword(pendingNgo1, NgoDemoPassword);
+        SyncDemoPassword(pendingNgo2, NgoDemoPassword);
+        SyncDemoPassword(rejectedNgo, NgoDemoPassword);
+        SyncDemoPassword(deactivatedDonor, DonorDemoPassword);
 
         await AddPlaceholderDocumentsAsync(pendingDonor1, now, cancellationToken);
         await AddPlaceholderDocumentsAsync(pendingDonor2, now, cancellationToken);
@@ -203,60 +216,167 @@ public class DbInitializer
         await AddPlaceholderDocumentsAsync(pendingNgo2, now, cancellationToken);
         await AddPlaceholderDocumentsAsync(rejectedNgo, now, cancellationToken);
 
-        var listings = BuildListings(now, donor1, donor2);
-        foreach (var listing in listings)
-        {
-            _db.FoodListings.Add(listing);
-        }
+        // Listings, reservations and audit rows are matched on their natural seed keys so a
+        // partially seeded database is topped up without ever duplicating an existing row.
+        var listings = await EnsureListingsAsync(now, donor1, donor2, cancellationToken);
+        var reservations = await EnsureReservationsAsync(now, listings, ngo1, ngo2, cancellationToken);
 
-        var reservations = BuildReservations(now, listings, ngo1, ngo2);
-        foreach (var reservation in reservations)
-        {
-            _db.Reservations.Add(reservation);
-        }
+        await EnsureAuditLogsAsync(
+            now,
+            admin,
+            donor1,
+            donor2,
+            ngo1,
+            ngo2,
+            pendingDonor1,
+            pendingDonor2,
+            pendingNgo1,
+            pendingNgo2,
+            rejectedNgo,
+            deactivatedDonor,
+            listings,
+            reservations,
+            cancellationToken);
 
-        foreach (var log in BuildAuditLogs(
-                     now,
-                     admin,
-                     donor1,
-                     donor2,
-                     ngo1,
-                     ngo2,
-                     pendingDonor1,
-                     pendingDonor2,
-                     pendingNgo1,
-                     pendingNgo2,
-                     rejectedNgo,
-                     deactivatedDonor,
-                     listings,
-                     reservations))
+        if (!_db.ChangeTracker.HasChanges())
         {
-            _db.AuditLogs.Add(log);
+            return false;
         }
 
         await _db.SaveChangesAsync(cancellationToken);
         return true;
     }
 
-    /// <summary>
-    /// Reads <c>Seed:{key}Password</c>, falling back to the legacy shared
-    /// <c>Seed:DemoPassword</c>. Missing configuration aborts a fresh Development seed loudly.
-    /// </summary>
-    private string RequirePassword(string key)
+    private async Task<List<FoodListing>> EnsureListingsAsync(
+        DateTime now,
+        User donor1,
+        User donor2,
+        CancellationToken cancellationToken)
     {
-        var value = _configuration[$"Seed:{key}Password"];
-        if (string.IsNullOrWhiteSpace(value))
+        var desired = BuildListings(now, donor1, donor2);
+        var titles = desired.Select(listing => listing.Title).ToList();
+        var existing = await _db.FoodListings
+            .Where(listing => titles.Contains(listing.Title))
+            .ToListAsync(cancellationToken);
+        var byTitle = existing.ToDictionary(listing => listing.Title, StringComparer.Ordinal);
+
+        var result = new List<FoodListing>(desired.Count);
+        foreach (var listing in desired)
         {
-            value = _configuration["Seed:DemoPassword"];
+            if (byTitle.TryGetValue(listing.Title, out var stored))
+            {
+                result.Add(stored);
+                continue;
+            }
+
+            _db.FoodListings.Add(listing);
+            result.Add(listing);
         }
 
-        if (string.IsNullOrWhiteSpace(value))
+        return result;
+    }
+
+    private async Task<List<Reservation>> EnsureReservationsAsync(
+        DateTime now,
+        List<FoodListing> listings,
+        User ngo1,
+        User ngo2,
+        CancellationToken cancellationToken)
+    {
+        var desired = BuildReservations(now, listings, ngo1, ngo2);
+        var otpCodes = desired.Select(reservation => reservation.PickupOtpCode).ToList();
+        var existing = await _db.Reservations
+            .Where(reservation => otpCodes.Contains(reservation.PickupOtpCode))
+            .ToListAsync(cancellationToken);
+        var byOtp = existing.ToDictionary(reservation => reservation.PickupOtpCode, StringComparer.Ordinal);
+
+        var result = new List<Reservation>(desired.Count);
+        foreach (var reservation in desired)
         {
-            throw new InvalidOperationException(
-                $"Seed:{key}Password (or Seed:DemoPassword) must be configured before demo data can be seeded.");
+            if (byOtp.TryGetValue(reservation.PickupOtpCode, out var stored))
+            {
+                result.Add(stored);
+                continue;
+            }
+
+            _db.Reservations.Add(reservation);
+            result.Add(reservation);
         }
 
-        return value;
+        return result;
+    }
+
+    private async Task EnsureAuditLogsAsync(
+        DateTime now,
+        User admin,
+        User donor1,
+        User donor2,
+        User ngo1,
+        User ngo2,
+        User pendingDonor1,
+        User pendingDonor2,
+        User pendingNgo1,
+        User pendingNgo2,
+        User rejectedNgo,
+        User deactivatedDonor,
+        List<FoodListing> listings,
+        List<Reservation> reservations,
+        CancellationToken cancellationToken)
+    {
+        var desired = BuildAuditLogs(
+            now,
+            admin,
+            donor1,
+            donor2,
+            ngo1,
+            ngo2,
+            pendingDonor1,
+            pendingDonor2,
+            pendingNgo1,
+            pendingNgo2,
+            rejectedNgo,
+            deactivatedDonor,
+            listings,
+            reservations).ToList();
+
+        var entityIds = desired.Select(log => log.EntityId).Distinct().ToList();
+        var existing = await _db.AuditLogs
+            .Where(log => entityIds.Contains(log.EntityId))
+            .Select(log => new { log.Action, log.EntityType, log.EntityId })
+            .ToListAsync(cancellationToken);
+
+        var existingKeys = existing
+            .Select(log => AuditKey(log.Action, log.EntityType, log.EntityId))
+            .ToHashSet(StringComparer.Ordinal);
+
+        foreach (var log in desired)
+        {
+            if (existingKeys.Add(AuditKey(log.Action, log.EntityType, log.EntityId)))
+            {
+                _db.AuditLogs.Add(log);
+            }
+        }
+    }
+
+    private static string AuditKey(string action, string entityType, string entityId) =>
+        $"{action}|{entityType}|{entityId}".ToLowerInvariant();
+
+    /// <summary>
+    /// Re-hashes an existing demo account only when its stored BCrypt hash does not already
+    /// match the fixed local password, so repeated seeds stay a no-op on up-to-date databases.
+    /// Newly created users already carry the correct hash and are skipped.
+    /// </summary>
+    private void SyncDemoPassword(User user, string password)
+    {
+        if (_db.Entry(user).State == EntityState.Added)
+        {
+            return;
+        }
+
+        if (!_passwordHasher.Verify(password, user.PasswordHash))
+        {
+            user.PasswordHash = _passwordHasher.Hash(password);
+        }
     }
 
     private async Task<User> EnsureUserAsync(
@@ -446,6 +566,13 @@ public class DbInitializer
         CancellationToken cancellationToken)
     {
         if (user.VerificationStatus is not (VerificationStatus.Pending or VerificationStatus.Rejected))
+        {
+            return;
+        }
+
+        var alreadyHasDocuments = await _db.VerificationDocuments
+            .AnyAsync(document => document.UserId == user.Id, cancellationToken);
+        if (alreadyHasDocuments)
         {
             return;
         }

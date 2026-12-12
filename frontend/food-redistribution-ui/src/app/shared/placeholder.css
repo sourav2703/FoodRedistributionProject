@@ -1,0 +1,94 @@
+/* Shared styling for the Sprint 5 dashboard placeholders. */
+
+.placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-top: var(--space-2);
+}
+
+.placeholder__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.placeholder__head h1 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+
+.placeholder__head p {
+  margin: 0;
+  max-width: 60ch;
+}
+
+.placeholder__eyebrow {
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+}
+
+.placeholder__grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+}
+
+.placeholder__card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-4);
+  position: relative;
+}
+
+.placeholder__card h2 {
+  font-size: 1rem;
+}
+
+.placeholder__card p {
+  margin: 0;
+}
+
+.placeholder__icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--brand-primary-soft);
+  color: var(--brand-primary-dark);
+  margin-bottom: 4px;
+}
+
+.placeholder__soon {
+  align-self: flex-start;
+  margin-top: 6px;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+  color: var(--color-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+@media (min-width: 640px) {
+  .placeholder__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .placeholder__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

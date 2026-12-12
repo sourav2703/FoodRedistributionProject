@@ -1,0 +1,546 @@
+/* ==========================================================================
+   Food Rescue Kolkata — global design system
+   Emerald / slate palette, light motion, mobile-first down to 360 px.
+   PrimeNG Aura owns component internals; this file owns layout and brand.
+   ========================================================================== */
+
+:root {
+  --brand-primary: #059669;
+  --brand-primary-dark: #047857;
+  --brand-primary-soft: #d1fae5;
+  --brand-accent: #f59e0b;
+
+  --color-primary: var(--brand-primary);
+  --color-primary-dark: var(--brand-primary-dark);
+  --color-danger: #dc2626;
+  --color-warning: #d97706;
+  --color-success: #15803d;
+  --color-bg: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f1f5f9;
+  --color-text: #0f172a;
+  --color-text-soft: #334155;
+  --color-muted: #64748b;
+  --color-border: #e2e8f0;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+  --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 18px 45px rgba(15, 23, 42, 0.12);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+
+  --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --navbar-height: 68px;
+  --content-max: 1200px;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0 0 var(--space-2);
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--color-text);
+}
+
+p {
+  margin: 0 0 var(--space-3);
+}
+
+a {
+  color: var(--brand-primary-dark);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: fixed;
+  top: -64px;
+  left: var(--space-4);
+  z-index: 1000;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--brand-primary-dark);
+  color: #fff;
+  font-weight: 600;
+  transition: top 160ms ease-out;
+}
+
+.skip-link:focus {
+  top: var(--space-3);
+}
+
+/* ---------------------------------------------------------------- layout */
+
+.page-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg);
+}
+
+.page-main {
+  flex: 1;
+  width: 100%;
+  padding: var(--space-4);
+}
+
+.container {
+  width: 100%;
+  max-width: var(--content-max);
+  margin-inline: auto;
+}
+
+.centered-page {
+  min-height: calc(100dvh - var(--navbar-height));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6) var(--space-4);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.stack-sm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+/* --------------------------------------------------------------- surfaces */
+
+.surface-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-6);
+}
+
+.surface-card--flush {
+  padding: 0;
+  overflow: hidden;
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+.text-sm {
+  font-size: 0.875rem;
+}
+
+.text-xs {
+  font-size: 0.75rem;
+}
+
+.text-center {
+  text-align: center;
+}
+
+.mt-2 { margin-top: var(--space-2); }
+.mt-3 { margin-top: var(--space-3); }
+.mt-4 { margin-top: var(--space-4); }
+.mt-6 { margin-top: var(--space-6); }
+
+/* ------------------------------------------------ reusable keyframes */
+
+@keyframes live-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(5, 150, 105, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(5, 150, 105, 0);
+  }
+}
+
+@keyframes urgency-glow {
+  0%,
+  100% {
+    border-color: rgba(245, 158, 11, 0.45);
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.25);
+  }
+  50% {
+    border-color: rgba(245, 158, 11, 0.95);
+    box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.08);
+  }
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: -400px 0;
+  }
+  100% {
+    background-position: 400px 0;
+  }
+}
+
+@keyframes shake-error {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
+/* SignalR live indicator: a green dot that pulses while the hub is connected. */
+.live-pulse-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--brand-primary);
+  box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.55);
+  animation: live-pulse 1.6s ease-out infinite;
+  flex: 0 0 auto;
+}
+
+.live-pulse-dot--offline {
+  background: #94a3b8;
+  animation: none;
+  box-shadow: none;
+}
+
+/* Expiring-soon card border: soft amber attractor, never a layout shift. */
+.urgency-glow {
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  animation: urgency-glow 1.8s ease-in-out infinite;
+}
+
+/* Skeleton placeholder used by initial table/list loads. */
+.skeleton-shimmer {
+  display: block;
+  border-radius: var(--radius-sm);
+  min-height: 14px;
+  background: linear-gradient(90deg, #eef2f6 0%, #f8fafc 40%, #eef2f6 80%);
+  background-size: 800px 100%;
+  animation: skeleton-shimmer 1.4s linear infinite;
+}
+
+.skeleton-shimmer--line {
+  height: 12px;
+  margin-bottom: var(--space-2);
+}
+
+.skeleton-shimmer--card {
+  height: 120px;
+  border-radius: var(--radius-md);
+}
+
+/* Applies the error shake to whatever element carries it. */
+.shake-error {
+  animation: shake-error 380ms ease-in-out 1;
+}
+
+/* --------------------------------------------------------------- forms */
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: var(--space-3);
+}
+
+.form-field label,
+.field-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text-soft);
+}
+
+.form-field .field-hint {
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+
+.form-field .field-error {
+  font-size: 0.78rem;
+  color: var(--color-danger);
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+}
+
+.form-section-title {
+  margin: var(--space-2) 0 var(--space-1);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.form-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+/* ---------------------------------------------------------- status chips */
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: var(--color-surface-muted);
+  color: var(--color-text-soft);
+  white-space: nowrap;
+}
+
+.status-pill--pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.status-pill--approved {
+  background: var(--brand-primary-soft);
+  color: #065f46;
+}
+
+.status-pill--rejected {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.status-pill--inactive {
+  background: #e2e8f0;
+  color: #475569;
+}
+
+/* KYC file chips shared by register + resubmission. */
+.file-chip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 8px 10px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  font-size: 0.85rem;
+  word-break: break-all;
+}
+
+.file-chip__remove {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-danger);
+  cursor: pointer;
+}
+
+.file-chip__remove:hover {
+  background: #fee2e2;
+}
+
+.file-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: var(--space-6) var(--space-4);
+  border: 1.5px dashed #cbd5e1;
+  border-radius: var(--radius-md);
+  background: #f8fafc;
+  color: var(--color-muted);
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 160ms ease-out, background 160ms ease-out;
+}
+
+.file-drop:hover,
+.file-drop--active {
+  border-color: var(--brand-primary);
+  background: #f0fdf4;
+}
+
+.file-drop input[type='file'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* --------------------------------------------------------- PrimeNG glue */
+
+.p-toast {
+  max-width: calc(100vw - 2rem);
+}
+
+.p-card {
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+.p-button {
+  border-radius: var(--radius-md);
+}
+
+/* ------------------------------------------------------- responsiveness */
+
+@media (min-width: 640px) {
+  .page-main {
+    padding: var(--space-6);
+  }
+
+  .form-grid--two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .form-actions {
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+}
+
+@media (min-width: 1024px) {
+  .form-grid--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* 360 px handsets: tighten padding, allow long emails/addresses to wrap. */
+@media (max-width: 479px) {
+  .page-main {
+    padding: var(--space-3);
+  }
+
+  .surface-card {
+    padding: var(--space-4);
+    border-radius: var(--radius-md);
+  }
+
+  h1 {
+    font-size: 1.4rem;
+  }
+
+  .centered-page {
+    padding: var(--space-4) var(--space-3);
+    align-items: flex-start;
+  }
+
+  .row-between {
+    align-items: flex-start;
+  }
+
+  .wrap-anywhere {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+}
+
+/* Backstop against horizontal overflow on every viewport. */
+@media (max-width: 360px) {
+  body {
+    font-size: 15px;
+  }
+}
+
+html,
+body {
+  overflow-x: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

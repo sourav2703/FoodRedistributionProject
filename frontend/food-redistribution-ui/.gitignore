@@ -1,0 +1,19 @@
+# Frontend build output
+/node_modules
+/.angular
+/dist
+/out-tsc
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# Local environment overrides are intentionally ignored
+/src/environments/environment.local.ts
+
+# IDE
+.idea/
+.vscode/*
+!.vscode/extensions.json

@@ -1,0 +1,168 @@
+<section class="status-page">
+  <div class="status-wrap">
+    @if (user(); as profile) {
+      <header class="status-head">
+        <div>
+          <h1>Verification status</h1>
+          <p class="muted text-sm">
+            Signed in as <strong>{{ profile.fullName }}</strong> · {{ profile.email }}
+          </p>
+        </div>
+        <p-tag [value]="status() ?? 'Unknown'" [severity]="severity()" />
+      </header>
+
+      @switch (status()) {
+        @case ('Approved') {
+          <div class="status-banner status-banner--approved" role="status">
+            <span class="status-banner__icon"><i class="pi pi-verified" aria-hidden="true"></i></span>
+            <div class="status-banner__body">
+              <h2>Your account is verified</h2>
+              <p>You have full access to the food rescue network.</p>
+              <button pButton type="button" icon="pi pi-arrow-right" label="Go to dashboard" (click)="goToDashboard()"></button>
+            </div>
+          </div>
+        }
+        @case ('Rejected') {
+          <div class="status-banner status-banner--rejected" role="alert">
+            <span class="status-banner__icon"><i class="pi pi-times-circle" aria-hidden="true"></i></span>
+            <div class="status-banner__body">
+              <h2>KYC review was rejected</h2>
+              <p>Upload clearer or corrected documents below. Resubmitting puts your account back in the admin queue.</p>
+              @if (profile.rejectionReason) {
+                <div class="rejection-reason">
+                  <span class="text-xs muted">Admin's reason</span>
+                  <strong class="wrap-anywhere">{{ profile.rejectionReason }}</strong>
+                </div>
+              }
+            </div>
+          </div>
+        }
+        @default {
+          <div class="status-banner status-banner--pending" role="status">
+            <span class="status-banner__icon"><i class="pi pi-clock" aria-hidden="true"></i></span>
+            <div class="status-banner__body">
+              <h2>KYC review in progress</h2>
+              <p>
+                An administrator is reviewing your documents. This usually takes one business day.
+                Click refresh to pick up the latest decision without signing out.
+              </p>
+            </div>
+          </div>
+        }
+      }
+
+      <div class="status-actions">
+        <button
+          pButton
+          type="button"
+          icon="pi pi-refresh"
+          label="Refresh Status"
+          [outlined]="true"
+          [loading]="refreshing()"
+          (click)="refresh()"></button>
+      </div>
+
+      <p-card styleClass="status-docs">
+        <ng-template #header>
+          <div class="docs-header">
+            <h2>Uploaded KYC documents</h2>
+            <span class="text-xs muted">{{ profile.documents.length }} file(s) on record</span>
+          </div>
+        </ng-template>
+
+        @if (profile.documents.length > 0) {
+          <ul class="doc-list">
+            @for (document of profile.documents; track document.id) {
+              <li class="doc-item">
+                <span class="doc-item__icon" aria-hidden="true">
+                  <i [class]="document.contentType === 'application/pdf' ? 'pi pi-file-pdf' : 'pi pi-image'"></i>
+                </span>
+                <div class="doc-item__meta">
+                  <strong class="wrap-anywhere">{{ document.originalFileName }}</strong>
+                  <span class="text-xs muted">
+                    {{ document.contentType }} · {{ fileSizeLabel(document.fileSizeBytes) }} ·
+                    {{ document.uploadedAtUtc | date: 'medium' }}
+                  </span>
+                </div>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="muted text-sm">No documents on record yet.</p>
+        }
+      </p-card>
+
+      @if (status() === 'Rejected') {
+        <p-card styleClass="status-resubmit">
+          <ng-template #header>
+            <div class="docs-header">
+              <h2>Resubmit KYC documents</h2>
+              <span class="text-xs muted">1 to {{ maxFiles }} files</span>
+            </div>
+          </ng-template>
+
+          @if (formError()) {
+            <div class="auth-error" role="alert">
+              <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+              <span>{{ formError() }}</span>
+            </div>
+          }
+
+          @if (resubmitted()) {
+            <div class="resubmit-success" role="status">
+              <i class="pi pi-check-circle" aria-hidden="true"></i>
+              <span>Replacement documents received. Your account is back under review.</span>
+            </div>
+          }
+
+          <label class="file-drop" [class.file-drop--active]="documents().length > 0">
+            <input type="file" multiple [accept]="allowedExtensions" (change)="onFilesSelected($event)" />
+            <i class="pi pi-cloud-upload" aria-hidden="true" style="font-size: 1.5rem"></i>
+            <strong>Upload corrected documents</strong>
+            <span class="text-xs muted">PDF, JPG or PNG · max 5 MB each</span>
+          </label>
+
+          @if (documents().length > 0) {
+            <div class="stack-sm mt-2">
+              @for (file of documents(); track file.name; let index = $index) {
+                <div class="file-chip">
+                  <i class="pi pi-file" aria-hidden="true"></i>
+                  <span class="wrap-anywhere">{{ file.name }}</span>
+                  <span class="text-xs muted">{{ fileSizeLabel(file.size) }}</span>
+                  <button
+                    type="button"
+                    class="file-chip__remove"
+                    [attr.aria-label]="'Remove ' + file.name"
+                    (click)="removeDocument(index)">
+                    <i class="pi pi-times" aria-hidden="true"></i>
+                  </button>
+                </div>
+              }
+            </div>
+          }
+
+          @if (documentError(); as message) {
+            <span class="field-error">{{ message }}</span>
+          }
+
+          <div class="form-actions">
+            <button
+              pButton
+              type="button"
+              icon="pi pi-upload"
+              label="Resubmit for review"
+              [loading]="submitting()"
+              [disabled]="submitting()"
+              (click)="resubmit()"></button>
+          </div>
+        </p-card>
+      }
+    } @else {
+      <div class="skeleton-card" aria-busy="true" aria-label="Loading your verification status">
+        <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 45%"></span>
+        <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 70%"></span>
+        <span class="skeleton-shimmer skeleton-shimmer--card"></span>
+      </div>
+    }
+  </div>
+</section>

@@ -1,0 +1,148 @@
+:host {
+  display: block;
+}
+
+.register-page {
+  padding: var(--space-4) 0 var(--space-6);
+}
+
+.register-wrap {
+  max-width: 780px;
+  margin-inline: auto;
+}
+
+.register-header {
+  margin-bottom: var(--space-4);
+}
+
+.register-header h1 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  margin-top: var(--space-3);
+}
+
+.register-header p {
+  max-width: 62ch;
+}
+
+.register-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  min-height: 32px;
+}
+
+.register-card {
+  width: 100%;
+  --p-card-body-padding: 1.5rem;
+}
+
+.auth-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.role-picker {
+  border: none;
+  padding: 0;
+  margin: 0 0 var(--space-3);
+}
+
+.role-picker__options {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-2);
+}
+
+.role-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 64px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: border-color 140ms ease-out, background 140ms ease-out, box-shadow 140ms ease-out;
+}
+
+.role-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.role-option--active {
+  border-color: var(--brand-primary);
+  background: #f0fdf4;
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.1);
+}
+
+.role-option__icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--brand-primary-soft);
+  color: var(--brand-primary-dark);
+  flex: 0 0 auto;
+}
+
+.role-option__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.role-option__copy strong {
+  font-size: 0.95rem;
+}
+
+.location-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: var(--space-3);
+  border-radius: var(--radius-md);
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+  font-size: 0.85rem;
+}
+
+.location-note i {
+  margin-top: 2px;
+}
+
+.w-full {
+  width: 100%;
+}
+
+@media (min-width: 560px) {
+  .role-picker__options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 380px) {
+  .register-card {
+    --p-card-body-padding: 1rem;
+  }
+}

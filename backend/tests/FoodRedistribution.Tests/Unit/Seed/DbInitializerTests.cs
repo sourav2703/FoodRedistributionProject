@@ -50,7 +50,7 @@ public class DbInitializerTests : IDisposable
         var donor1 = await db.Users.SingleAsync(u => u.Email == DbInitializer.Donor1Email);
         donor1.HygieneScore.Should().Be(5.0m);
         donor1.VerificationStatus.Should().Be(VerificationStatus.Approved);
-        hasher.Verify(DemoPassword, donor1.PasswordHash).Should().BeTrue();
+        hasher.Verify(DbInitializer.DonorDemoPassword, donor1.PasswordHash).Should().BeTrue();
 
         var ngo1 = await db.Users.SingleAsync(u => u.Email == DbInitializer.Ngo1Email);
         ngo1.MaxServingCapacity.Should().Be(120);

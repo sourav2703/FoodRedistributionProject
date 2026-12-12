@@ -1,0 +1,114 @@
+<header class="navbar">
+  <div class="navbar__inner">
+    <a routerLink="/" class="navbar__brand" aria-label="Food Rescue Kolkata">
+      <span class="navbar__logo" aria-hidden="true"><i class="pi pi-heart-fill"></i></span>
+      <span class="navbar__brand-text">
+        <span class="navbar__title">Food Rescue</span>
+        <span class="navbar__subtitle">Kolkata surplus network</span>
+      </span>
+    </a>
+
+    <nav class="navbar__links" aria-label="Primary navigation">
+      @for (link of links(); track link.route) {
+        <a
+          class="navbar__link"
+          [routerLink]="link.route"
+          routerLinkActive="navbar__link--active"
+          [routerLinkActiveOptions]="{ exact: true }">
+          <i [class]="link.icon" aria-hidden="true"></i>
+          <span>{{ link.label }}</span>
+        </a>
+      }
+    </nav>
+
+    <div class="navbar__actions">
+      <p-tag
+        class="navbar__tag"
+        [value]="statusLabel()"
+        [severity]="statusSeverity()"
+        [icon]="statusIcon()" />
+
+      <button
+        pButton
+        type="button"
+        class="p-button-text navbar__user"
+        [attr.aria-label]="'Account menu for ' + (user()?.fullName ?? 'current user')"
+        (click)="userMenu.toggle($event)">
+        <span class="navbar__avatar" aria-hidden="true">{{ initials(user()?.fullName) }}</span>
+        <span class="navbar__name">{{ user()?.fullName }}</span>
+        <i class="pi pi-angle-down" aria-hidden="true"></i>
+      </button>
+
+      <button
+        type="button"
+        class="navbar__hamburger"
+        aria-label="Open navigation drawer"
+        [attr.aria-expanded]="drawerOpen()"
+        (click)="drawerOpen.set(true)">
+        <i class="pi pi-bars" aria-hidden="true"></i>
+      </button>
+    </div>
+  </div>
+
+  <p-menu #userMenu [model]="userMenuItems" [popup]="true" appendTo="body" />
+</header>
+
+<p-drawer
+  [visible]="drawerOpen()"
+  (visibleChange)="drawerOpen.set($event)"
+  position="right"
+  [style]="{ width: '84vw', maxWidth: '320px' }"
+  header="Menu">
+  <div class="drawer">
+    <div class="drawer__user">
+      <span class="navbar__avatar navbar__avatar--lg" aria-hidden="true">{{ initials(user()?.fullName) }}</span>
+      <div class="drawer__identity">
+        <strong class="wrap-anywhere">{{ user()?.fullName }}</strong>
+        <span class="muted text-xs wrap-anywhere">{{ user()?.email }}</span>
+        <span class="text-xs muted">{{ roleLabel() }}</span>
+      </div>
+    </div>
+
+    <div class="row mt-2">
+      <p-tag [value]="statusLabel()" [severity]="statusSeverity()" [icon]="statusIcon()" />
+    </div>
+
+    <nav class="drawer__links" aria-label="Mobile navigation">
+      @for (link of links(); track link.route) {
+        <a
+          class="drawer__link"
+          [routerLink]="link.route"
+          routerLinkActive="drawer__link--active"
+          [routerLinkActiveOptions]="{ exact: true }"
+          (click)="closeDrawer()">
+          <i [class]="link.icon" aria-hidden="true"></i>
+          <span>{{ link.label }}</span>
+        </a>
+      }
+
+      @if (user()?.role !== 'Admin') {
+        <a
+          class="drawer__link"
+          routerLink="/verification-status"
+          routerLinkActive="drawer__link--active"
+          (click)="closeDrawer()">
+          <i class="pi pi-id-card" aria-hidden="true"></i>
+          <span>Verification</span>
+        </a>
+      }
+    </nav>
+
+    <div class="drawer__footer">
+      <button
+        pButton
+        type="button"
+        class="w-full"
+        severity="danger"
+        [outlined]="true"
+        icon="pi pi-sign-out"
+        label="Sign out"
+        [loading]="loggingOut()"
+        (click)="logout()"></button>
+    </div>
+  </div>
+</p-drawer>
