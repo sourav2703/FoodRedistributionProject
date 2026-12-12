@@ -1,0 +1,92 @@
+# =========================
+# .NET 8 build output
+# =========================
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+artifacts/
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+coverage*.xml
+coverage*.json
+
+# =========================
+# Visual Studio / Rider / VS Code
+# =========================
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.rsuser
+*.userprefs
+*.dbmdl
+*.publishsettings
+*.pubxml
+*.pubxml.user
+*.publishproj
+_ReSharper*/
+*.[Rr]e[Ss]harper
+*.DotSettings.user
+
+# =========================
+# NuGet
+# =========================
+*.nupkg
+*.snupkg
+packages/
+project.lock.json
+project.fragment.lock.json
+
+# =========================
+# SQL Server / local data
+# =========================
+*.mdf
+*.ldf
+*.ndf
+App_Data/kyc-documents/
+
+# =========================
+# Angular / Node
+# =========================
+node_modules/
+.angular/
+dist/
+tmp/
+out-tsc/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.firebase/
+.sass-cache/
+connect.lock
+libpeerconnection.log
+
+# =========================
+# Environment / secrets
+# =========================
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+appsettings.*.local.json
+*.pfx
+*.p12
+secrets.json
+
+# =========================
+# OS / editor
+# =========================
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*~

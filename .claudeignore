@@ -1,0 +1,11 @@
+bin/
+obj/
+node_modules/
+.angular/
+dist/
+coverage/
+App_Data/
+*.log
+package-lock.json
+*.min.js
+*.min.css
