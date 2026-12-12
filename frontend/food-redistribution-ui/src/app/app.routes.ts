@@ -31,34 +31,106 @@ export const routes: Routes = [
     title: 'Verification status · Food Rescue Kolkata'
   },
   {
-    path: 'donor',
-    canActivate: [authGuard, roleGuard, verifiedGuard],
-    data: { roles: ['FoodDonor'] },
+    path: 'profile',
+    canActivate: [authGuard],
     loadComponent: () =>
-      import('./features/donor/donor-dashboard.component').then((m) => m.DonorDashboardComponent),
-    title: 'Donor dashboard · Food Rescue Kolkata'
+      import('./features/profile/profile.component').then((m) => m.ProfileComponent),
+    title: 'My profile & KYC · Food Rescue Kolkata'
   },
+
+  /* --------------------------------------------------------------- NGO */
   {
     path: 'ngo',
-    canActivate: [authGuard, roleGuard, verifiedGuard],
-    data: { roles: ['VerifiedNGO'] },
-    loadComponent: () =>
-      import('./features/ngo/ngo-dashboard.component').then((m) => m.NgoDashboardComponent),
-    title: 'NGO dashboard · Food Rescue Kolkata'
+    pathMatch: 'full',
+    redirectTo: 'ngo/live'
   },
   {
+    path: 'ngo/live',
+    canActivate: [authGuard, roleGuard, verifiedGuard],
+    data: { roles: ['VerifiedNGO'], section: 'live' },
+    loadComponent: () =>
+      import('./features/ngo/ngo-dashboard.component').then((m) => m.NgoDashboardComponent),
+    title: 'All live surplus · Food Rescue Kolkata'
+  },
+  {
+    path: 'ngo/pickups',
+    canActivate: [authGuard, roleGuard, verifiedGuard],
+    data: { roles: ['VerifiedNGO'], section: 'pickups' },
+    loadComponent: () =>
+      import('./features/ngo/ngo-dashboard.component').then((m) => m.NgoDashboardComponent),
+    title: 'My pickups · Food Rescue Kolkata'
+  },
+
+  /* ------------------------------------------------------------- Donor */
+  {
+    path: 'donor',
+    pathMatch: 'full',
+    redirectTo: 'donor/batches'
+  },
+  {
+    path: 'donor/batches',
+    canActivate: [authGuard, roleGuard, verifiedGuard],
+    data: { roles: ['FoodDonor'], section: 'batches' },
+    loadComponent: () =>
+      import('./features/donor/donor-dashboard.component').then(
+        (m) => m.DonorDashboardComponent
+      ),
+    title: 'My batches · Food Rescue Kolkata'
+  },
+  {
+    path: 'donor/handovers',
+    canActivate: [authGuard, roleGuard, verifiedGuard],
+    data: { roles: ['FoodDonor'], section: 'handovers' },
+    loadComponent: () =>
+      import('./features/donor/donor-dashboard.component').then(
+        (m) => m.DonorDashboardComponent
+      ),
+    title: 'Pending handovers · Food Rescue Kolkata'
+  },
+
+  /* ------------------------------------------------------------- Admin */
+  {
     path: 'admin',
+    pathMatch: 'full',
+    redirectTo: 'admin/analytics'
+  },
+  {
+    path: 'admin/analytics',
     canActivate: [authGuard, roleGuard],
-    data: { roles: ['Admin'] },
+    data: { roles: ['Admin'], section: 'analytics' },
     loadComponent: () =>
       import('./features/admin/admin-dashboard.component').then((m) => m.AdminDashboardComponent),
-    title: 'Admin console · Food Rescue Kolkata'
+    title: 'Analytics · Food Rescue Kolkata'
   },
+  {
+    path: 'admin/listings',
+    canActivate: [authGuard, roleGuard],
+    data: { roles: ['Admin'], section: 'listings' },
+    loadComponent: () =>
+      import('./features/admin/admin-dashboard.component').then((m) => m.AdminDashboardComponent),
+    title: 'All listings · Food Rescue Kolkata'
+  },
+  {
+    path: 'admin/accounts',
+    canActivate: [authGuard, roleGuard],
+    data: { roles: ['Admin'], section: 'accounts' },
+    loadComponent: () =>
+      import('./features/admin/admin-dashboard.component').then((m) => m.AdminDashboardComponent),
+    title: 'KYC & accounts · Food Rescue Kolkata'
+  },
+  {
+    path: 'admin/audit-logs',
+    canActivate: [authGuard, roleGuard],
+    data: { roles: ['Admin'], section: 'audit' },
+    loadComponent: () =>
+      import('./features/admin/admin-dashboard.component').then((m) => m.AdminDashboardComponent),
+    title: 'Audit logs · Food Rescue Kolkata'
+  },
+
   {
     path: 'unauthorized',
     canActivate: [authGuard],
-    loadComponent: () =>
-      import('./features/errors/unauthorized.component').then((m) => m.UnauthorizedComponent),
+    loadComponent: () => import('./features/errors/unauthorized.component').then((m) => m.UnauthorizedComponent),
     title: 'Unauthorized · Food Rescue Kolkata'
   },
   {

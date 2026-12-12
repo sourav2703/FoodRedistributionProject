@@ -88,7 +88,7 @@
         </a>
       }
 
-      @if (user()?.role !== 'Admin') {
+      @if (user()?.role !== 'Admin' && user()?.verificationStatus !== 'Approved') {
         <a
           class="drawer__link"
           routerLink="/verification-status"

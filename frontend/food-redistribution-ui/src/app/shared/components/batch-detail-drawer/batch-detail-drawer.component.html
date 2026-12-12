@@ -1,0 +1,169 @@
+<p-drawer
+  [(visible)]="visible"
+  position="right"
+  [modal]="true"
+  [dismissible]="true"
+  [style]="{ width: 'min(560px, 96vw)' }"
+  header="Surplus details">
+  @if (detail(); as d) {
+    <article class="drawer-body">
+      <header class="drawer-head">
+        <div class="drawer-head__badges">
+          <app-status-badge [kind]="d.statusKind" [value]="d.status" />
+          <span class="category-chip">{{ categoryLabel(d.foodCategory) }}</span>
+        </div>
+        <app-countdown-timer [expiresAtUtc]="d.expiresAtUtc" />
+      </header>
+
+      <h2 class="drawer-title">{{ d.title }}</h2>
+      <p class="drawer-description text-sm">{{ d.description }}</p>
+
+      <div class="drawer-donor">
+        <span class="drawer-donor__name">
+          <i class="pi pi-shop" aria-hidden="true"></i>
+          {{ d.donorName || 'Donor not recorded' }}
+        </span>
+
+        <span
+          class="hygiene-star"
+          [class.hygiene-star--good]="hygieneTone(d.donorHygieneScore) === 'good'"
+          [class.hygiene-star--fair]="hygieneTone(d.donorHygieneScore) === 'fair'"
+          [class.hygiene-star--poor]="hygieneTone(d.donorHygieneScore) === 'poor'">
+          <i class="pi pi-star-fill" aria-hidden="true"></i>
+          <strong>{{ hygieneFive(d.donorHygieneScore) }}</strong>
+          <span class="hygiene-star__out">/ 5</span>
+        </span>
+      </div>
+
+      @if (d.otpCode) {
+        <div class="otp-block">
+          <div class="otp-block__text">
+            <span class="text-xs otp-block__label">Pickup OTP</span>
+            <strong class="otp-block__code">{{ d.otpCode }}</strong>
+          </div>
+          @if (d.volunteerName) {
+            <span class="text-xs muted">
+              <i class="pi pi-user" aria-hidden="true"></i>
+              {{ d.volunteerName }}
+            </span>
+          }
+        </div>
+      }
+
+      <section class="drawer-section" aria-label="Serving split">
+        <div class="drawer-section__head">
+          <h3>Servings</h3>
+          <span class="text-xs muted">{{ remainingPercent() }}% still available</span>
+        </div>
+        <p-progressBar
+          [value]="remainingPercent()"
+          [showValue]="false"
+          [style]="{ height: '9px' }" />
+        <div class="drawer-servings text-xs">
+          <span><strong>{{ d.remainingServings }}</strong> remaining</span>
+          <span><strong>{{ d.totalServings }}</strong> total</span>
+          @if (reservedServings() > 0) {
+            <span><strong>{{ reservedServings() }}</strong> reserved</span>
+          }
+          @if (d.claimedServings) {
+            <span>your claim: <strong>{{ d.claimedServings }}</strong></span>
+          }
+        </div>
+      </section>
+
+      @if (d.reservations?.length) {
+        <section class="drawer-section" aria-label="Portion split reservations">
+          <div class="drawer-section__head">
+            <h3>Portion split</h3>
+            <span class="text-xs muted">
+              {{ d.reservationCount ?? d.reservations?.length }} claims
+            </span>
+          </div>
+          <ul class="reservation-list">
+            @for (reservation of d.reservations ?? []; track reservation.id) {
+              <li class="reservation-row">
+                <div class="reservation-row__identity">
+                  <strong class="wrap-anywhere">{{ reservation.label }}</strong>
+                  @if (reservation.note) {
+                    <span class="text-xs muted wrap-anywhere">{{ reservation.note }}</span>
+                  }
+                </div>
+                <span class="servings-chip">{{ reservation.servings }} servings</span>
+                <app-status-badge kind="reservation" [value]="reservation.status" />
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
+      <section class="drawer-section" aria-label="Pickup location">
+        <div class="drawer-section__head">
+          <h3>Pickup location</h3>
+          <a
+            class="maps-link"
+            [href]="mapsUrl(d)"
+            target="_blank"
+            rel="noopener noreferrer">
+            <i class="pi pi-external-link" aria-hidden="true"></i>
+            Open in Google Maps
+          </a>
+        </div>
+
+        <app-location-mini-map
+          [latitude]="d.latitude"
+          [longitude]="d.longitude"
+          [label]="'Pickup point for ' + d.title" />
+
+        <p class="drawer-address text-sm">
+          <i class="pi pi-map-marker" aria-hidden="true"></i>
+          <span class="wrap-anywhere">{{ d.pickupAddress }}</span>
+        </p>
+
+        @if (d.distanceKm !== null && d.distanceKm !== undefined) {
+          <span class="distance-pill">
+            <i class="pi pi-compass" aria-hidden="true"></i>
+            {{ distanceLabel(d) }}
+          </span>
+        }
+      </section>
+
+      <section class="drawer-section" aria-label="Handling and hygiene details">
+        <h3>Handling details</h3>
+        <dl class="detail-grid">
+          <div>
+            <dt>Storage</dt>
+            <dd>{{ storageLabel(d.storageCondition) }}</dd>
+          </div>
+          <div>
+            <dt>Hygiene declaration</dt>
+            <dd>
+              @if (d.hygieneConfirmed) {
+                <span class="hygiene-shield">
+                  <i class="pi pi-shield" aria-hidden="true"></i>
+                  Confirmed by donor
+                </span>
+              } @else {
+                <span class="hygiene-warning">
+                  <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+                  Not confirmed
+                </span>
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>Prepared (IST)</dt>
+            <dd>{{ preparedAt(d.preparedAtUtc) }}</dd>
+          </div>
+          <div>
+            <dt>Safe until</dt>
+            <dd>{{ preparedAt(d.expiresAtUtc) }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <div class="drawer-actions">
+        <ng-content />
+      </div>
+    </article>
+  }
+</p-drawer>

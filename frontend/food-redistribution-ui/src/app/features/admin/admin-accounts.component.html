@@ -22,6 +22,17 @@
         ariaLabel="Filter by role" />
     </div>
 
+    <div class="filter-field">
+      <span class="filter-field__label">Access</span>
+      <p-select
+        [options]="accessOptions"
+        optionLabel="label"
+        optionValue="value"
+        [ngModel]="access()"
+        (ngModelChange)="onAccessChange($event)"
+        ariaLabel="Filter by account access state" />
+    </div>
+
     <div class="filter-field filter-field--grow">
       <span class="filter-field__label">Quick search</span>
       <span class="search-wrap">
@@ -52,6 +63,8 @@
       {{ status() === 'All' ? 'all statuses' : status() }}
       <span aria-hidden="true">·</span>
       {{ roleFilterLabel() }}
+      <span aria-hidden="true">·</span>
+      {{ access() === 'All' ? 'all access states' : access() }}
     </p>
     <span class="text-xs muted" aria-hidden="true">Server filters + client search</span>
   </div>

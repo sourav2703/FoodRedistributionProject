@@ -83,7 +83,7 @@ public class DbInitializer
                 admin.Id,
                 "10024051000021",
                 "19AABCU9603R1ZM",
-                5.0m,
+                100m,
                 22.5867,
                 88.4172,
                 now.AddDays(-10)),
@@ -98,7 +98,7 @@ public class DbInitializer
                 admin.Id,
                 "10024051000022",
                 "19AAACR5055K1Z5",
-                4.5m,
+                90m,
                 22.5535,
                 88.3520,
                 now.AddDays(-9)),
@@ -210,6 +210,12 @@ public class DbInitializer
         SyncDemoPassword(rejectedNgo, NgoDemoPassword);
         SyncDemoPassword(deactivatedDonor, DonorDemoPassword);
 
+        // Older demo databases stored the two donors' hygiene scores on a 0–5 scale. The whole
+        // platform (penalties, /100 admin view, 5-star NGO badge) works on a 0–100 scale, so
+        // promote legacy 5-scale values instead of showing "0.3 / 5".
+        NormalizeDemoHygieneScore(donor1);
+        NormalizeDemoHygieneScore(donor2);
+
         await AddPlaceholderDocumentsAsync(pendingDonor1, now, cancellationToken);
         await AddPlaceholderDocumentsAsync(pendingDonor2, now, cancellationToken);
         await AddPlaceholderDocumentsAsync(pendingNgo1, now, cancellationToken);
@@ -219,6 +225,7 @@ public class DbInitializer
         // Listings, reservations and audit rows are matched on their natural seed keys so a
         // partially seeded database is topped up without ever duplicating an existing row.
         var listings = await EnsureListingsAsync(now, donor1, donor2, cancellationToken);
+        RefreshAgedDemoListings(listings, now);
         var reservations = await EnsureReservationsAsync(now, listings, ngo1, ngo2, cancellationToken);
 
         await EnsureAuditLogsAsync(
@@ -274,6 +281,43 @@ public class DbInitializer
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Demo listings are seeded relative to first-run time. After a few days the still-active
+    /// cards would render as "Expired" in Development even though their status is Available or
+    /// PartiallyReserved. Refresh only those aged active rows so the local feed stays realistic;
+    /// Completed/Expired demo rows are deliberate history and are never touched.
+    /// </summary>
+    private static void RefreshAgedDemoListings(List<FoodListing> listings, DateTime now)
+    {
+        var refreshIndex = 0;
+
+        foreach (var listing in listings)
+        {
+            if (listing.Status is not (ListingStatus.Available or ListingStatus.PartiallyReserved))
+            {
+                continue;
+            }
+
+            if (listing.ExpiresAtUtc > now)
+            {
+                continue;
+            }
+
+            listing.PreparedAtUtc = now.AddHours(-1);
+            listing.ExpiresAtUtc = now.AddHours(3 + refreshIndex % 4);
+            listing.UpdatedAtUtc = now;
+            refreshIndex++;
+        }
+    }
+
+    private static void NormalizeDemoHygieneScore(User user)
+    {
+        if (user.HygieneScore > 0m && user.HygieneScore <= 5m)
+        {
+            user.HygieneScore *= 20m;
+        }
     }
 
     private async Task<List<Reservation>> EnsureReservationsAsync(
@@ -1031,7 +1075,7 @@ public class DbInitializer
                 {
                     claimedServings = 40,
                     qualityRemarks = reservations[6].QualityRemarks,
-                    hygieneScore = 4.5m
+                    hygieneScore = 90m
                 },
                 now.AddHours(-4)),
             Entry(null, null, "ListingExpired", listingType, listings[7].Id,

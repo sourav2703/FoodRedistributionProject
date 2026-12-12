@@ -25,4 +25,12 @@ public sealed record NgoReservationDto(
     Guid DonorId,
     string DonorName,
     string DonorPhoneNumber,
-    string? DistributingAgencyName);
+    string? DistributingAgencyName,
+    string ListingDescription,
+    FoodCategory ListingFoodCategory,
+    StorageCondition ListingStorageCondition,
+    DateTime ListingPreparedAtUtc,
+    int ListingTotalServings,
+    int ListingRemainingServings,
+    bool ListingHygieneConfirmed,
+    decimal DonorHygieneScore);

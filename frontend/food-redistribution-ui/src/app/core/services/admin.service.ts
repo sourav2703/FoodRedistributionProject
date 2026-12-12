@@ -5,6 +5,8 @@ import {
   AdminAccountDto,
   AdminAccountFilters,
   AdminAnalyticsDto,
+  AdminListingDto,
+  AdminListingFilters,
   AuditLogQuery,
   PagedAuditLogsDto
 } from '../models/admin.models';
@@ -28,8 +30,28 @@ export class AdminService {
     if (filters.role) {
       params = params.set('role', filters.role);
     }
+    if (filters.isActive !== undefined) {
+      params = params.set('isActive', filters.isActive);
+    }
 
     return this.http.get<AdminAccountDto[]>('/api/admin/accounts', { params });
+  }
+
+  /** GET /api/admin/listings?status=&category=&search= — newest-first listing directory. */
+  getListings(filters: AdminListingFilters = {}): Observable<AdminListingDto[]> {
+    let params = new HttpParams();
+
+    if (filters.status) {
+      params = params.set('status', filters.status);
+    }
+    if (filters.category) {
+      params = params.set('category', filters.category);
+    }
+    if (filters.search) {
+      params = params.set('search', filters.search);
+    }
+
+    return this.http.get<AdminListingDto[]>('/api/admin/listings', { params });
   }
 
   /**

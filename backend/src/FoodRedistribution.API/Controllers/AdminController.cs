@@ -21,15 +21,18 @@ public class AdminController : ControllerBase
 
     private readonly AdminAccountService _adminAccountService;
     private readonly AdminAnalyticsService _adminAnalyticsService;
+    private readonly AdminListingService _adminListingService;
     private readonly ICurrentUserService _currentUser;
 
     public AdminController(
         AdminAccountService adminAccountService,
         AdminAnalyticsService adminAnalyticsService,
+        AdminListingService adminListingService,
         ICurrentUserService currentUser)
     {
         _adminAccountService = adminAccountService;
         _adminAnalyticsService = adminAnalyticsService;
+        _adminListingService = adminListingService;
         _currentUser = currentUser;
     }
 
@@ -39,11 +42,13 @@ public class AdminController : ControllerBase
     public async Task<ActionResult<IReadOnlyList<UserProfileDto>>> GetAccounts(
         [FromQuery] VerificationStatus? verificationStatus,
         [FromQuery] UserRole? role,
+        [FromQuery] bool? isActive,
         CancellationToken cancellationToken)
     {
         var accounts = await _adminAccountService.GetAccountsAsync(
             verificationStatus,
             role,
+            isActive,
             cancellationToken);
 
         return Ok(accounts);
@@ -118,6 +123,27 @@ public class AdminController : ControllerBase
             cancellationToken);
 
         return Ok(profile);
+    }
+
+    /// <summary>
+    /// Newest-first directory of every listing with donor identity, remaining/total servings,
+    /// expiry, status and reservation count. Optional status, category and free-text filters.
+    /// </summary>
+    [HttpGet("/api/admin/listings")]
+    [ProducesResponseType(typeof(IReadOnlyList<AdminListingDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<AdminListingDto>>> GetListings(
+        [FromQuery] ListingStatus? status,
+        [FromQuery] FoodCategory? category,
+        [FromQuery] string? search,
+        CancellationToken cancellationToken)
+    {
+        var listings = await _adminListingService.GetListingsAsync(
+            status,
+            category,
+            search,
+            cancellationToken);
+
+        return Ok(listings);
     }
 
     /// <summary>Chart.js-ready waste-mitigation dashboard metrics.</summary>

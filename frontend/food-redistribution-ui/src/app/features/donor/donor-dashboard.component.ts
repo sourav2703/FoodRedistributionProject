@@ -4,40 +4,65 @@ import {
   DestroyRef,
   OnDestroy,
   computed,
+  effect,
   inject,
+  input,
   signal
 } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
+import { InputTextModule } from 'primeng/inputtext';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { TabsModule } from 'primeng/tabs';
 import { AuthService } from '../../core/auth/auth.service';
 import { problemMessage } from '../../core/http/problem-details.util';
+import { BatchDetail } from '../../core/models/batch-detail.models';
 import {
   DonorListingDto,
   DonorReservationDto,
-  FOOD_CATEGORY_LABELS,
-  FoodCategory,
   LISTING_STATUS_LABELS
 } from '../../core/models/listing.models';
 import { ListingsService } from '../../core/services/listings.service';
 import { SignalRService } from '../../core/services/signalr.service';
+import { BatchDetailDrawerComponent } from '../../shared/components/batch-detail-drawer/batch-detail-drawer.component';
 import { CountdownTimerComponent } from '../../shared/components/countdown-timer/countdown-timer.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
+import {
+  hygieneOutOfFive,
+  hygienePercent,
+  hygieneTone,
+  toHundredScale
+} from '../../shared/utils/hygiene.util';
 import { PostBatchDialogComponent } from './post-batch-dialog/post-batch-dialog.component';
 import { OtpHandoverDialogComponent } from './otp-handover-dialog/otp-handover-dialog.component';
 
-type HygieneTone = 'good' | 'fair' | 'poor';
+type DonorTab = 'batches' | 'handovers';
+type BatchFilter = 'all' | 'active' | 'completed' | 'expired';
 type FreshnessTone = 'fresh' | 'stale' | 'pending' | 'cancelled';
 
+interface PendingHandover {
+  listing: DonorListingDto;
+  reservation: DonorReservationDto;
+}
+
+/**
+ * Donor workspace: route-driven "My Batches" and "Pending Handovers" sections, filter chips,
+ * instant search, clickable cards with a shared detail drawer, and the existing split-claim
+ * / OTP handover flow unchanged.
+ */
 @Component({
   selector: 'app-donor-dashboard',
   standalone: true,
   imports: [
+    FormsModule,
     ButtonModule,
+    InputTextModule,
     ProgressBarModule,
     TabsModule,
+    BatchDetailDrawerComponent,
     CountdownTimerComponent,
     StatusBadgeComponent,
     PostBatchDialogComponent,
@@ -51,18 +76,25 @@ export class DonorDashboardComponent implements OnDestroy {
   protected readonly auth = inject(AuthService);
   protected readonly signalR = inject(SignalRService);
 
+  readonly section = input<string>('batches');
+  readonly filter = input<string | undefined>(undefined);
+
   private readonly listingsService = inject(ListingsService);
   private readonly messages = inject(MessageService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
 
   protected readonly listings = signal<DonorListingDto[]>([]);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
-  protected readonly activeTab = signal<string | number>('active');
-  protected readonly expandedIds = signal<ReadonlySet<string>>(new Set<string>());
+  protected readonly activeTab = signal<DonorTab>('batches');
+  protected readonly batchFilter = signal<BatchFilter>('all');
+  protected readonly searchTerm = signal('');
   protected readonly postDialogVisible = signal(false);
   protected readonly handoverVisible = signal(false);
   protected readonly selectedReservation = signal<DonorReservationDto | null>(null);
+  protected readonly detailVisible = signal(false);
+  protected readonly detailTarget = signal<DonorListingDto | null>(null);
 
   protected readonly activeListings = computed(() =>
     this.listings().filter(
@@ -78,6 +110,61 @@ export class DonorDashboardComponent implements OnDestroy {
       (listing) => listing.status === 'Completed' || listing.status === 'Expired'
     )
   );
+
+  protected readonly filteredBatches = computed(() => {
+    const term = this.searchTerm().trim().toLowerCase();
+    const filter = this.batchFilter();
+    const listings = this.listings();
+
+    return listings.filter((listing) => {
+      const matchesStatus =
+        filter === 'all' ||
+        (filter === 'active' &&
+          (listing.status === 'Available' ||
+            listing.status === 'PartiallyReserved' ||
+            listing.status === 'Reserved')) ||
+        (filter === 'completed' && listing.status === 'Completed') ||
+        (filter === 'expired' && listing.status === 'Expired');
+
+      if (!matchesStatus) {
+        return false;
+      }
+
+      if (!term) {
+        return true;
+      }
+
+      return (
+        listing.title.toLowerCase().includes(term) ||
+        listing.description.toLowerCase().includes(term) ||
+        listing.pickupAddress.toLowerCase().includes(term)
+      );
+    });
+  });
+
+  protected readonly pendingHandoverList = computed<PendingHandover[]>(() =>
+    this.listings().flatMap((listing) =>
+      listing.reservations
+        .filter((reservation) => reservation.status === 'Reserved')
+        .map((reservation) => ({ listing, reservation }))
+    )
+  );
+
+  protected readonly filteredHandovers = computed(() => {
+    const term = this.searchTerm().trim().toLowerCase();
+    const handovers = this.pendingHandoverList();
+
+    if (!term) {
+      return handovers;
+    }
+
+    return handovers.filter(
+      (handover) =>
+        handover.listing.title.toLowerCase().includes(term) ||
+        handover.listing.pickupAddress.toLowerCase().includes(term) ||
+        handover.reservation.ngoName.toLowerCase().includes(term)
+    );
+  });
 
   protected readonly activeBatches = computed(() => this.activeListings().length);
 
@@ -96,34 +183,60 @@ export class DonorDashboardComponent implements OnDestroy {
     )
   );
 
-  protected readonly pendingHandovers = computed(() =>
-    this.listings().reduce(
-      (total, listing) =>
-        total + listing.reservations.filter((reservation) => reservation.status === 'Reserved').length,
-      0
-    )
+  protected readonly pendingHandovers = computed(() => this.pendingHandoverList().length);
+
+  protected readonly hygieneScore = computed(() =>
+    toHundredScale(this.auth.currentUser()?.hygieneScore ?? 100)
   );
 
-  protected readonly hygieneScore = computed(() => this.auth.currentUser()?.hygieneScore ?? 100);
+  protected readonly hygieneOutOfFive = computed(() => hygieneOutOfFive(this.hygieneScore()));
+  protected readonly hygienePercent = computed(() => hygienePercent(this.hygieneScore()));
+  protected readonly hygieneTone = computed(() => hygieneTone(this.hygieneScore()));
 
-  protected readonly hygieneOutOfFive = computed(() =>
-    (this.hygieneScore() / 20).toFixed(1)
-  );
+  protected readonly detailView = computed<BatchDetail | null>(() => {
+    const listing = this.detailTarget();
 
-  protected readonly hygienePercent = computed(() =>
-    Math.max(0, Math.min(100, this.hygieneScore()))
-  );
-
-  protected readonly hygieneTone = computed<HygieneTone>(() => {
-    const score = this.hygieneScore();
-
-    if (score >= 90) {
-      return 'good';
+    if (!listing) {
+      return null;
     }
-    if (score >= 70) {
-      return 'fair';
-    }
-    return 'poor';
+
+    return {
+      id: listing.id,
+      title: listing.title,
+      description: listing.description,
+      foodCategory: listing.foodCategory,
+      storageCondition: listing.storageCondition,
+      status: listing.status,
+      statusKind: 'listing',
+      expiresAtUtc: listing.expiresAtUtc,
+      preparedAtUtc: listing.preparedAtUtc,
+      donorName: this.auth.currentUser()?.fullName ?? 'Your kitchen',
+      donorHygieneScore: this.hygieneScore(),
+      hygieneConfirmed: true,
+      totalServings: listing.totalServings,
+      remainingServings: listing.remainingServings,
+      pickupAddress: listing.pickupAddress,
+      latitude: listing.latitude,
+      longitude: listing.longitude,
+      reservations: listing.reservations.map((reservation) => ({
+        id: reservation.id,
+        label: reservation.ngoName || 'NGO claim',
+        servings: reservation.claimedServings,
+        status: reservation.status,
+        note: `${reservation.assignedVolunteerName}${
+          reservation.distributingAgencyName ? ' · ' + reservation.distributingAgencyName : ''
+        }`
+      })),
+      reservationCount: listing.reservations.length
+    };
+  });
+
+  protected readonly detailReservedReservation = computed<DonorReservationDto | null>(() => {
+    const listing = this.detailTarget();
+
+    return (
+      listing?.reservations.find((reservation) => reservation.status === 'Reserved') ?? null
+    );
   });
 
   protected readonly connectionState = this.signalR.connectionState;
@@ -143,6 +256,29 @@ export class DonorDashboardComponent implements OnDestroy {
 
   constructor() {
     this.loadListings();
+
+    effect(
+      () => {
+        const section = this.section();
+        this.activeTab.set(section === 'handovers' ? 'handovers' : 'batches');
+      },
+      { allowSignalWrites: true }
+    );
+
+    effect(
+      () => {
+        const requested = this.filter();
+
+        if (requested === 'active' || requested === 'completed' || requested === 'expired') {
+          this.batchFilter.set(requested);
+        } else if (requested === 'history') {
+          this.batchFilter.set('completed');
+        } else {
+          this.batchFilter.set('all');
+        }
+      },
+      { allowSignalWrites: true }
+    );
 
     this.signalR.listingUpdated$
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -203,6 +339,7 @@ export class DonorDashboardComponent implements OnDestroy {
         this.listings.set(listings);
         this.loading.set(false);
         this.loadError.set(null);
+        this.syncDetailTarget(listings);
       },
       error: (error: unknown) => {
         this.loading.set(false);
@@ -219,6 +356,42 @@ export class DonorDashboardComponent implements OnDestroy {
         }
       }
     });
+  }
+
+  protected onTabChange(value: string | number): void {
+    const path = value === 'handovers' ? '/donor/handovers' : '/donor/batches';
+
+    if (!this.router.url.startsWith(path)) {
+      void this.router.navigate([path]);
+    }
+  }
+
+  protected goToBatchFilter(filter: BatchFilter): void {
+    void this.router.navigate(['/donor/batches'], {
+      queryParams: filter === 'all' ? {} : { filter }
+    });
+  }
+
+  protected goToHandovers(): void {
+    void this.router.navigate(['/donor/handovers']);
+  }
+
+  protected setBatchFilter(filter: BatchFilter): void {
+    this.batchFilter.set(filter);
+  }
+
+  protected openDetail(listing: DonorListingDto): void {
+    this.detailTarget.set(listing);
+    this.detailVisible.set(true);
+  }
+
+  protected openHandoverFromDetail(): void {
+    const reservation = this.detailReservedReservation();
+    this.detailVisible.set(false);
+
+    if (reservation) {
+      this.openHandover(reservation);
+    }
   }
 
   protected openPostDialog(): void {
@@ -238,26 +411,6 @@ export class DonorDashboardComponent implements OnDestroy {
   protected onHandoverCompleted(): void {
     this.handoverVisible.set(false);
     this.loadListings(true);
-  }
-
-  protected toggleExpanded(listingId: string): void {
-    const next = new Set(this.expandedIds());
-
-    if (next.has(listingId)) {
-      next.delete(listingId);
-    } else {
-      next.add(listingId);
-    }
-
-    this.expandedIds.set(next);
-  }
-
-  protected isExpanded(listingId: string): boolean {
-    return this.expandedIds().has(listingId);
-  }
-
-  protected categoryLabel(category: FoodCategory): string {
-    return FOOD_CATEGORY_LABELS[category];
   }
 
   protected remainingPercent(listing: DonorListingDto): number {
@@ -300,6 +453,42 @@ export class DonorDashboardComponent implements OnDestroy {
       default:
         return 'pending';
     }
+  }
+
+  protected batchFilterLabel(filter: BatchFilter): string {
+    switch (filter) {
+      case 'active':
+        return 'Active';
+      case 'completed':
+        return 'Completed';
+      case 'expired':
+        return 'Expired';
+      default:
+        return 'All';
+    }
+  }
+
+  protected countForFilter(filter: BatchFilter): number {
+    switch (filter) {
+      case 'active':
+        return this.activeListings().length;
+      case 'completed':
+        return this.listings().filter((listing) => listing.status === 'Completed').length;
+      case 'expired':
+        return this.listings().filter((listing) => listing.status === 'Expired').length;
+      default:
+        return this.listings().length;
+    }
+  }
+
+  private syncDetailTarget(listings: DonorListingDto[]): void {
+    const current = this.detailTarget();
+
+    if (!current) {
+      return;
+    }
+
+    this.detailTarget.set(listings.find((listing) => listing.id === current.id) ?? null);
   }
 
   private scheduleRefresh(): void {

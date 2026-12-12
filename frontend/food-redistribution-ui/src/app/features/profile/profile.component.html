@@ -1,0 +1,194 @@
+<section class="profile-page container">
+  <header class="profile-header surface-card">
+    <div class="profile-header__identity">
+      <p class="text-xs muted profile-header__eyebrow">My profile &amp; KYC</p>
+      <h1 class="wrap-anywhere">{{ profile()?.fullName ?? 'Your account' }}</h1>
+      <p class="text-sm muted wrap-anywhere">{{ profile()?.email }}</p>
+      <div class="profile-header__badges">
+        <p-tag [value]="roleLabel(profile()?.role)" severity="info" icon="pi pi-user" />
+        <p-tag
+          [value]="profile()?.verificationStatus ?? 'Unknown'"
+          [severity]="statusSeverity(profile()?.verificationStatus)"
+          [icon]="statusIcon(profile()?.verificationStatus)" />
+        <p-tag
+          [value]="profile()?.isActive ? 'Active account' : 'Deactivated'"
+          [severity]="profile()?.isActive ? 'success' : 'danger'"
+          [icon]="profile()?.isActive ? 'pi pi-check-circle' : 'pi pi-ban'" />
+      </div>
+    </div>
+
+    <div class="profile-header__actions">
+      <p-button
+        label="Refresh"
+        icon="pi pi-refresh"
+        severity="secondary"
+        [outlined]="true"
+        [loading]="loading()"
+        type="button"
+        (onClick)="refresh()" />
+      @if (profile()?.role !== 'Admin' && profile()?.verificationStatus !== 'Approved') {
+        <a pButton class="p-button" routerLink="/verification-status" icon="pi pi-id-card" label="Verification status"></a>
+      }
+    </div>
+  </header>
+
+  @if (error(); as message) {
+    <div class="profile-alert" role="alert">
+      <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+      <span>{{ message }}</span>
+    </div>
+  }
+
+  @if (profile(); as user) {
+    <div class="profile-grid">
+      <article class="profile-card surface-card">
+        <header class="profile-card__head">
+          <h2><i class="pi pi-building" aria-hidden="true"></i> Account details</h2>
+        </header>
+        <dl class="detail-list">
+          <div>
+            <dt>Organisation name</dt>
+            <dd class="wrap-anywhere">{{ user.fullName }}</dd>
+          </div>
+          <div>
+            <dt>Role</dt>
+            <dd>{{ roleLabel(user.role) }}</dd>
+          </div>
+          <div>
+            <dt>Verification status</dt>
+            <dd>{{ user.verificationStatus }}</dd>
+          </div>
+          <div>
+            <dt>Email</dt>
+            <dd><a [href]="'mailto:' + user.email" class="wrap-anywhere">{{ user.email }}</a></dd>
+          </div>
+          <div>
+            <dt>Phone</dt>
+            <dd>{{ user.phoneNumber || 'Not provided' }}</dd>
+          </div>
+          <div>
+            <dt>Member since (IST)</dt>
+            <dd>{{ memberSince(user.createdAtUtc) }}</dd>
+          </div>
+          @if (user.rejectionReason) {
+            <div class="detail-list__wide">
+              <dt>Rejection reason</dt>
+              <dd class="profile-rejection">{{ user.rejectionReason }}</dd>
+            </div>
+          }
+        </dl>
+      </article>
+
+      <article class="profile-card surface-card">
+        <header class="profile-card__head">
+          <h2><i class="pi pi-id-card" aria-hidden="true"></i> KYC credentials</h2>
+        </header>
+
+        @if (user.role === 'FoodDonor' || user.role === 'Admin') {
+          <dl class="detail-list">
+            <div>
+              <dt>FSSAI licence</dt>
+              <dd>{{ user.fssaiLicenseNumber || 'Not provided' }}</dd>
+            </div>
+            <div>
+              <dt>Trade / GST number</dt>
+              <dd>{{ user.tradeOrGstNumber || 'Not provided' }}</dd>
+            </div>
+            <div>
+              <dt>Hygiene score</dt>
+              <dd>
+                <strong>{{ hygieneFive() }} / 5.0</strong>
+                <span class="text-xs muted"> · {{ hygiene() }} / 100</span>
+              </dd>
+            </div>
+          </dl>
+        }
+
+        @if (user.role === 'VerifiedNGO') {
+          <dl class="detail-list">
+            <div>
+              <dt>NGO registration number</dt>
+              <dd>{{ user.ngoRegistrationNumber || 'Not provided' }}</dd>
+            </div>
+            <div>
+              <dt>Distributing agency</dt>
+              <dd>{{ user.distributingAgencyName || 'Not provided' }}</dd>
+            </div>
+            <div>
+              <dt>Max serving capacity</dt>
+              <dd>{{ user.maxServingCapacity ?? 0 }} servings</dd>
+            </div>
+          </dl>
+        }
+
+        @if (user.reviewedAtUtc) {
+          <p class="text-xs muted profile-reviewed">
+            Reviewed by an administrator on {{ memberSince(user.reviewedAtUtc) }} IST.
+          </p>
+        }
+      </article>
+
+      <article class="profile-card surface-card profile-card--wide">
+        <header class="profile-card__head">
+          <h2><i class="pi pi-map-marker" aria-hidden="true"></i> Saved location</h2>
+        </header>
+
+        @if (hasCoordinates()) {
+          <p class="text-sm muted profile-coordinates">
+            Registered Kolkata coordinates:
+            <strong>{{ coordinates(user) }}</strong>
+          </p>
+          <app-location-mini-map
+            [latitude]="user.latitude ?? 0"
+            [longitude]="user.longitude ?? 0"
+            [label]="'Saved location for ' + user.fullName" />
+        } @else {
+          <p class="text-sm muted">No saved coordinates are attached to this account.</p>
+        }
+      </article>
+
+      <article class="profile-card surface-card profile-card--wide">
+        <header class="profile-card__head">
+          <h2><i class="pi pi-file" aria-hidden="true"></i> KYC documents</h2>
+          <span class="text-xs muted">{{ user.documents.length }} uploaded</span>
+        </header>
+
+        @if (!user.documents.length) {
+          <p class="text-sm muted">No KYC documents are attached to this account.</p>
+        } @else {
+          <ul class="document-list">
+            @for (document of user.documents; track document.id) {
+              <li class="document-row">
+                <span class="document-row__icon">
+                  <i
+                    class="pi"
+                    [class.pi-file-pdf]="document.contentType.includes('pdf')"
+                    [class.pi-image]="!document.contentType.includes('pdf')"
+                    aria-hidden="true"></i>
+                </span>
+                <div class="document-row__body">
+                  <strong class="wrap-anywhere">{{ document.originalFileName }}</strong>
+                  <span class="text-xs muted">
+                    {{ document.contentType }} · {{ fileSize(document.fileSizeBytes) }} ·
+                    uploaded {{ uploadedAt(document) }} IST
+                  </span>
+                  <span class="text-xs muted document-row__hash">
+                    SHA-256 {{ shortHash(document.sha256Hash) }}
+                  </span>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      </article>
+    </div>
+  } @else if (loading()) {
+    <div class="profile-grid" aria-busy="true" aria-label="Loading profile">
+      <div class="profile-card surface-card">
+        <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 50%"></span>
+        <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 80%"></span>
+        <span class="skeleton-shimmer skeleton-shimmer--card"></span>
+      </div>
+    </div>
+  }
+</section>

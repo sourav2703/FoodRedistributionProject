@@ -29,6 +29,7 @@ public class AdminAccountService
     public async Task<IReadOnlyList<UserProfileDto>> GetAccountsAsync(
         VerificationStatus? verificationStatus,
         UserRole? role,
+        bool? isActive,
         CancellationToken cancellationToken = default)
     {
         var query = _db.Users
@@ -44,6 +45,11 @@ public class AdminAccountService
         if (role.HasValue)
         {
             query = query.Where(u => u.Role == role.Value);
+        }
+
+        if (isActive.HasValue)
+        {
+            query = query.Where(u => u.IsActive == isActive.Value);
         }
 
         var users = await query

@@ -5,6 +5,7 @@ using FoodRedistribution.API.Authorization;
 using FoodRedistribution.API.Hubs;
 using FoodRedistribution.API.Middleware;
 using FoodRedistribution.API.Realtime;
+using FoodRedistribution.API.Serialization;
 using FoodRedistribution.API.Services;
 using FoodRedistribution.Application;
 using FoodRedistribution.Application.Common.Interfaces;
@@ -43,6 +44,9 @@ try
         .AddJsonOptions(options =>
         {
             options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+            // DB timestamps arrive as DateTimeKind.Unspecified; force a trailing Z so the
+            // Angular client never shifts them by the browser's UTC offset.
+            options.JsonSerializerOptions.Converters.Add(new UtcDateTimeJsonConverter());
         });
 
     builder.Services.AddFluentValidationAutoValidation();
@@ -52,6 +56,7 @@ try
         {
             // Enums travel as strings on SignalR payloads, matching the REST contract.
             options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+            options.PayloadSerializerOptions.Converters.Add(new UtcDateTimeJsonConverter());
         });
 
     builder.Services.AddScoped<IRealTimeNotifier, SignalRRealTimeNotifier>();

@@ -3,11 +3,12 @@ import {
   Component,
   OnDestroy,
   computed,
+  inject,
   input,
-  output,
   viewChild
 } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
+import { Router } from '@angular/router';
 import {
   ArcElement,
   BarController,
@@ -64,8 +65,8 @@ export class AdminAnalyticsComponent implements OnDestroy {
   readonly analytics = input<AdminAnalyticsDto | null>(null);
   readonly loading = input(false);
   readonly error = input<string | null>(null);
-  readonly openPendingKyc = output<void>();
 
+  private readonly router = inject(Router);
   private readonly categoryChart = viewChild<UIChart>('categoryChart');
   private readonly statusChart = viewChild<UIChart>('statusChart');
 
@@ -166,6 +167,31 @@ export class AdminAnalyticsComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.destroyChart(this.categoryChart());
     this.destroyChart(this.statusChart());
+  }
+
+  /** KPI navigation: the admin shell remounts on the matching route. */
+  protected goToListings(): void {
+    void this.router.navigate(['/admin/listings']);
+  }
+
+  protected goToAccounts(
+    status?: 'Pending' | 'Approved',
+    role?: 'FoodDonor' | 'VerifiedNGO',
+    isActive?: boolean
+  ): void {
+    void this.router.navigate(['/admin/accounts'], {
+      queryParams: {
+        status,
+        role,
+        active: isActive === undefined ? undefined : String(isActive)
+      }
+    });
+  }
+
+  protected goToQualityAudit(): void {
+    void this.router.navigate(['/admin/audit-logs'], {
+      queryParams: { action: 'QualityAlert' }
+    });
   }
 
   protected clampRate(rate: number): number {

@@ -10,7 +10,12 @@ import {
   VerificationDocumentDto,
   VerificationStatus
 } from './auth.models';
-import { FoodCategory, ListingStatus } from './listing.models';
+import {
+  FoodCategory,
+  ListingStatus,
+  ReservationStatus,
+  StorageCondition
+} from './listing.models';
 
 /** GET /api/admin/accounts returns the same projection as the auth profile. */
 export interface AdminAccountDto extends UserProfileDto {}
@@ -79,6 +84,48 @@ export interface PagedAuditLogsDto {
 export interface AdminAccountFilters {
   verificationStatus?: VerificationStatus;
   role?: UserRole;
+  isActive?: boolean;
+}
+
+/** Reservation line embedded in an admin listing. */
+export interface AdminListingReservationDto {
+  id: string;
+  ngoName: string;
+  claimedServings: number;
+  status: ReservationStatus;
+  assignedVolunteerName: string;
+  claimedAtUtc: string;
+}
+
+/** GET /api/admin/listings item — exact mirror of AdminListingDto. */
+export interface AdminListingDto {
+  id: string;
+  title: string;
+  description: string;
+  foodCategory: FoodCategory;
+  totalServings: number;
+  remainingServings: number;
+  storageCondition: StorageCondition;
+  hygieneConfirmed: boolean;
+  preparedAtUtc: string;
+  expiresAtUtc: string;
+  pickupAddress: string;
+  latitude: number;
+  longitude: number;
+  status: ListingStatus;
+  createdAtUtc: string;
+  donorId: string;
+  donorName: string;
+  donorHygieneScore: number;
+  reservationCount: number;
+  reservations: AdminListingReservationDto[];
+}
+
+/** Query accepted by GET /api/admin/listings. */
+export interface AdminListingFilters {
+  status?: ListingStatus;
+  category?: FoodCategory;
+  search?: string;
 }
 
 /** Query accepted by GET /api/admin/audit-logs. */

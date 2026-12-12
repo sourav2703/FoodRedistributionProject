@@ -4,21 +4,25 @@ import {
   DestroyRef,
   OnDestroy,
   computed,
+  effect,
   inject,
+  input,
   signal
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DatePipe } from '@angular/common';
+import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { InputTextModule } from 'primeng/inputtext';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { SelectModule } from 'primeng/select';
 import { TabsModule } from 'primeng/tabs';
 import { AuthService } from '../../core/auth/auth.service';
 import { problemMessage } from '../../core/http/problem-details.util';
 import { KOLKATA_DEFAULT_COORDINATES } from '../../core/models/auth.models';
+import { BatchDetail } from '../../core/models/batch-detail.models';
 import {
   FOOD_CATEGORY_LABELS,
   FOOD_CATEGORY_OPTIONS,
@@ -30,15 +34,16 @@ import {
 import { ListingsService } from '../../core/services/listings.service';
 import { ReservationsService } from '../../core/services/reservations.service';
 import { SignalRService } from '../../core/services/signalr.service';
+import { BatchDetailDrawerComponent } from '../../shared/components/batch-detail-drawer/batch-detail-drawer.component';
 import { CountdownTimerComponent } from '../../shared/components/countdown-timer/countdown-timer.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
+import { hygieneOutOfFive, hygieneTone } from '../../shared/utils/hygiene.util';
 import { ClaimBatchDialogComponent } from './claim-batch-dialog.component';
 import { NgoLiveMapComponent } from './ngo-live-map.component';
 import { NgoReservationsComponent } from './ngo-reservations.component';
 
 type FeedView = 'list' | 'map';
 type CategoryFilter = FoodCategory | 'all';
-type HygieneTone = 'good' | 'fair' | 'poor';
 
 interface GeoOrigin {
   latitude: number;
@@ -55,12 +60,13 @@ interface GeoOrigin {
   standalone: true,
   imports: [
     FormsModule,
-    DatePipe,
     ButtonModule,
     ConfirmDialogModule,
+    InputTextModule,
     ProgressBarModule,
     SelectModule,
     TabsModule,
+    BatchDetailDrawerComponent,
     CountdownTimerComponent,
     StatusBadgeComponent,
     ClaimBatchDialogComponent,
@@ -75,10 +81,16 @@ export class NgoDashboardComponent implements OnDestroy {
   protected readonly auth = inject(AuthService);
   protected readonly signalR = inject(SignalRService);
 
+  /** Route-driven section (`live` / `pickups`) and query-driven view/filter. */
+  readonly section = input<string>('live');
+  readonly view = input<string | undefined>(undefined);
+  readonly filter = input<string | undefined>(undefined);
+
   private readonly listingsService = inject(ListingsService);
   private readonly reservationsService = inject(ReservationsService);
   private readonly messages = inject(MessageService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
 
   private readonly savedOrigin: GeoOrigin = {
     latitude:
@@ -102,6 +114,56 @@ export class NgoDashboardComponent implements OnDestroy {
   protected readonly newListingIds = signal<ReadonlySet<string>>(new Set<string>());
   protected readonly claimDialogVisible = signal(false);
   protected readonly claimTarget = signal<LiveListingDto | null>(null);
+  protected readonly searchTerm = signal('');
+  protected readonly detailVisible = signal(false);
+  protected readonly detailTarget = signal<LiveListingDto | null>(null);
+
+  protected readonly pickupFilter = computed(() => this.filter() ?? 'all');
+
+  protected readonly filteredLiveListings = computed(() => {
+    const term = this.searchTerm().trim().toLowerCase();
+    const listings = this.liveListings();
+
+    if (!term) {
+      return listings;
+    }
+
+    return listings.filter(
+      (listing) =>
+        listing.title.toLowerCase().includes(term) ||
+        listing.donorName.toLowerCase().includes(term) ||
+        listing.pickupAddress.toLowerCase().includes(term)
+    );
+  });
+
+  protected readonly detailView = computed<BatchDetail | null>(() => {
+    const listing = this.detailTarget();
+
+    if (!listing) {
+      return null;
+    }
+
+    return {
+      id: listing.id,
+      title: listing.title,
+      description: listing.description,
+      foodCategory: listing.foodCategory,
+      storageCondition: listing.storageCondition,
+      status: listing.status,
+      statusKind: 'listing',
+      expiresAtUtc: listing.expiresAtUtc,
+      preparedAtUtc: listing.preparedAtUtc,
+      donorName: listing.donorName,
+      donorHygieneScore: listing.donorHygieneScore,
+      hygieneConfirmed: listing.hygieneConfirmed,
+      totalServings: listing.totalServings,
+      remainingServings: listing.remainingServings,
+      pickupAddress: listing.pickupAddress,
+      latitude: listing.latitude,
+      longitude: listing.longitude,
+      distanceKm: listing.distanceKm
+    };
+  });
 
   protected readonly ngoName = computed(
     () => this.auth.currentUser()?.fullName ?? 'NGO workspace'
@@ -166,6 +228,20 @@ export class NgoDashboardComponent implements OnDestroy {
     this.loadFeed();
     this.loadReservations();
     this.wireRealtime();
+
+    effect(
+      () => {
+        this.activeTab.set(this.section() === 'pickups' ? 'pickups' : 'feed');
+      },
+      { allowSignalWrites: true }
+    );
+
+    effect(
+      () => {
+        this.viewMode.set(this.view() === 'map' ? 'map' : 'list');
+      },
+      { allowSignalWrites: true }
+    );
   }
 
   ngOnDestroy(): void {
@@ -199,6 +275,7 @@ export class NgoDashboardComponent implements OnDestroy {
           this.loadingFeed.set(false);
           this.feedError.set(null);
           this.syncClaimTarget(listings);
+          this.syncDetailTarget(listings);
         },
         error: (error: unknown) => {
           if (requestId !== this.feedRequestId) {
@@ -329,6 +406,41 @@ export class NgoDashboardComponent implements OnDestroy {
     this.viewMode.set(view);
   }
 
+  /** KPI → dedicated All Live Surplus route (list or map view). */
+  protected goToLive(view: FeedView = 'list'): void {
+    void this.router.navigate(
+      ['/ngo/live'],
+      view === 'map' ? { queryParams: { view: 'map' } } : {}
+    );
+  }
+
+  /** KPI → My Pickups route with the requested status filter pre-applied. */
+  protected goToPickupFilter(filter: 'active' | 'completed'): void {
+    void this.router.navigate(['/ngo/pickups'], { queryParams: { filter } });
+  }
+
+  protected onTabChange(value: string | number): void {
+    const path = value === 'pickups' ? '/ngo/pickups' : '/ngo/live';
+
+    if (!this.router.url.startsWith(path)) {
+      void this.router.navigate([path]);
+    }
+  }
+
+  protected openDetail(listing: LiveListingDto): void {
+    this.detailTarget.set(listing);
+    this.detailVisible.set(true);
+  }
+
+  protected claimFromDetail(): void {
+    const listing = this.detailTarget();
+    this.detailVisible.set(false);
+
+    if (listing) {
+      this.openClaim(listing);
+    }
+  }
+
   protected onCategoryChange(value: CategoryFilter): void {
     this.category.set(value);
     this.loadFeed();
@@ -336,6 +448,12 @@ export class NgoDashboardComponent implements OnDestroy {
 
   protected onSortChange(value: LiveFeedSort): void {
     this.sortBy.set(value);
+    this.loadFeed();
+  }
+
+  protected clearFilters(): void {
+    this.searchTerm.set('');
+    this.category.set('all');
     this.loadFeed();
   }
 
@@ -361,8 +479,8 @@ export class NgoDashboardComponent implements OnDestroy {
 
   protected goToPickups(): void {
     this.claimDialogVisible.set(false);
-    this.activeTab.set('pickups');
     this.loadReservations(true);
+    void this.router.navigate(['/ngo/pickups']);
   }
 
   protected onReservationsChanged(): void {
@@ -396,17 +514,11 @@ export class NgoDashboardComponent implements OnDestroy {
   }
 
   protected hygieneOutOfFive(score: number): string {
-    return (Math.max(0, Math.min(100, score)) / 20).toFixed(1);
+    return hygieneOutOfFive(score);
   }
 
-  protected hygieneTone(score: number): HygieneTone {
-    if (score >= 90) {
-      return 'good';
-    }
-    if (score >= 70) {
-      return 'fair';
-    }
-    return 'poor';
+  protected hygieneTone(score: number): 'good' | 'fair' | 'poor' {
+    return hygieneTone(score);
   }
 
   protected isNew(listingId: string): boolean {
@@ -414,7 +526,7 @@ export class NgoDashboardComponent implements OnDestroy {
   }
 
   protected isFiltered(): boolean {
-    return this.category() !== 'all';
+    return this.category() !== 'all' || this.searchTerm().trim().length > 0;
   }
 
   private wireRealtime(): void {
@@ -498,6 +610,16 @@ export class NgoDashboardComponent implements OnDestroy {
     }
 
     this.claimTarget.set(listings.find((listing) => listing.id === current.id) ?? null);
+  }
+
+  private syncDetailTarget(listings: LiveListingDto[]): void {
+    const current = this.detailTarget();
+
+    if (!current) {
+      return;
+    }
+
+    this.detailTarget.set(listings.find((listing) => listing.id === current.id) ?? null);
   }
 
   private clearRefreshTimer(): void {

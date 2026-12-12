@@ -9,6 +9,7 @@ import {
   output,
   signal
 } from '@angular/core';
+import { parseUtc } from '../../utils/date.util';
 
 type CountdownUrgency = 'safe' | 'warning' | 'critical' | 'expired';
 
@@ -35,7 +36,9 @@ export class CountdownTimerComponent implements OnInit, OnDestroy {
   private expiredEmitted = false;
 
   readonly remainingMs = computed(() => {
-    const expiresAt = new Date(this.expiresAtUtc()).getTime();
+    // Defensive: API payloads always end in Z, but a missing timezone is treated as UTC so a
+    // DB timestamp can never appear already expired in IST.
+    const expiresAt = parseUtc(this.expiresAtUtc()).getTime();
     return Number.isNaN(expiresAt) ? 0 : Math.max(0, expiresAt - this.now());
   });
 

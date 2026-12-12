@@ -11,6 +11,7 @@ import {
   viewChild
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -29,10 +30,12 @@ import {
   KycDocumentMetaDto
 } from '../../core/models/admin.models';
 import { AdminService } from '../../core/services/admin.service';
+import { toHundredScale } from '../../shared/utils/hygiene.util';
 import { KycPreviewDialogComponent } from './kyc-preview-dialog.component';
 
 type StatusFilter = VerificationStatus | 'All';
 type RoleFilter = UserRole | 'All';
+type AccessFilter = 'All' | 'Active' | 'Deactivated';
 type TagSeverity = 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast';
 
 interface StatusOption {
@@ -84,6 +87,7 @@ export class AdminAccountsComponent {
   private readonly messages = inject(MessageService);
   private readonly confirmation = inject(ConfirmationService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
   private readonly previewDialog = viewChild(KycPreviewDialogComponent);
 
   protected readonly accounts = signal<AdminAccountDto[]>([]);
@@ -91,6 +95,7 @@ export class AdminAccountsComponent {
   protected readonly error = signal<string | null>(null);
   protected readonly status = signal<StatusFilter>('All');
   protected readonly role = signal<RoleFilter>('All');
+  protected readonly access = signal<AccessFilter>('All');
   protected readonly searchTerm = signal('');
   protected readonly busyUserId = signal<string | null>(null);
 
@@ -111,6 +116,12 @@ export class AdminAccountsComponent {
     { label: 'All roles', value: 'All' },
     { label: 'Food donors', value: 'FoodDonor' },
     { label: 'Verified NGOs', value: 'VerifiedNGO' }
+  ];
+
+  protected readonly accessOptions: { label: string; value: AccessFilter }[] = [
+    { label: 'All access states', value: 'All' },
+    { label: 'Active', value: 'Active' },
+    { label: 'Deactivated', value: 'Deactivated' }
   ];
 
   protected readonly filteredAccounts = computed(() => {
@@ -134,6 +145,7 @@ export class AdminAccountsComponent {
   private lastRequestNonce = 0;
 
   constructor() {
+    this.applyRouteFilters();
     this.loadAccounts();
 
     effect(
@@ -167,11 +179,13 @@ export class AdminAccountsComponent {
     const requestId = ++this.requestId;
     const status = this.status();
     const role = this.role();
+    const access = this.access();
 
     this.admin
       .getAccounts({
         verificationStatus: status === 'All' ? undefined : status,
-        role: role === 'All' ? undefined : role
+        role: role === 'All' ? undefined : role,
+        isActive: access === 'All' ? undefined : access === 'Active'
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -209,6 +223,11 @@ export class AdminAccountsComponent {
     this.loadAccounts();
   }
 
+  protected onAccessChange(value: AccessFilter): void {
+    this.access.set(value);
+    this.loadAccounts();
+  }
+
   protected onSearchInput(value: string): void {
     this.searchTerm.set(value ?? '');
   }
@@ -216,6 +235,7 @@ export class AdminAccountsComponent {
   protected resetFilters(): void {
     this.status.set('All');
     this.role.set('All');
+    this.access.set('All');
     this.searchTerm.set('');
     this.loadAccounts();
   }
@@ -350,7 +370,7 @@ export class AdminAccountsComponent {
     if (account.role === 'FoodDonor') {
       return [
         account.fssaiLicenseNumber ? `FSSAI ${account.fssaiLicenseNumber}` : 'FSSAI not provided',
-        `Hygiene ${Number(account.hygieneScore).toFixed(1)} / 100`
+        `Hygiene ${toHundredScale(account.hygieneScore).toFixed(1)} / 100`
       ];
     }
 
@@ -419,6 +439,28 @@ export class AdminAccountsComponent {
   protected roleFilterLabel(): string {
     const role = this.role();
     return role === 'All' ? 'all roles' : this.roleLabel(role);
+  }
+
+  /** KPI deep links: /admin/accounts?status=Pending&role=FoodDonor&active=false */
+  private applyRouteFilters(): void {
+    const params = this.route.snapshot.queryParamMap;
+
+    const status = params.get('status');
+    if (status === 'Pending' || status === 'Approved' || status === 'Rejected') {
+      this.status.set(status);
+    }
+
+    const role = params.get('role');
+    if (role === 'FoodDonor' || role === 'VerifiedNGO' || role === 'Admin') {
+      this.role.set(role);
+    }
+
+    const active = params.get('active');
+    if (active === 'false') {
+      this.access.set('Deactivated');
+    } else if (active === 'true') {
+      this.access.set('Active');
+    }
   }
 
   private toggleActive(account: AdminAccountDto): void {

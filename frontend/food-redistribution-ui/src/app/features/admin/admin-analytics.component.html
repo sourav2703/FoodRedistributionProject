@@ -31,7 +31,11 @@
     </article>
 
     <section class="kpi-grid" aria-label="Key waste mitigation indicators">
-      <article class="kpi-card animate__animated animate__fadeInUp">
+      <button
+        type="button"
+        class="kpi-card kpi-card--clickable animate__animated animate__fadeInUp"
+        (click)="goToListings()"
+        aria-label="Open all listings to review rescued servings">
         <span class="kpi-card__icon kpi-card__icon--emerald" aria-hidden="true">
           <i class="pi pi-heart-fill"></i>
         </span>
@@ -39,9 +43,14 @@
           <span class="kpi-card__label">Servings rescued</span>
           <strong class="kpi-card__value">{{ data.totalServingsRescued | number }}</strong>
         </span>
-      </article>
+        <i class="pi pi-arrow-right kpi-card__chevron" aria-hidden="true"></i>
+      </button>
 
-      <article class="kpi-card animate__animated animate__fadeInUp">
+      <button
+        type="button"
+        class="kpi-card kpi-card--clickable animate__animated animate__fadeInUp"
+        (click)="goToListings()"
+        aria-label="Open all listings">
         <span class="kpi-card__icon kpi-card__icon--slate" aria-hidden="true">
           <i class="pi pi-box"></i>
         </span>
@@ -49,9 +58,14 @@
           <span class="kpi-card__label">Servings posted</span>
           <strong class="kpi-card__value">{{ data.totalServingsPosted | number }}</strong>
         </span>
-      </article>
+        <i class="pi pi-arrow-right kpi-card__chevron" aria-hidden="true"></i>
+      </button>
 
-      <article class="kpi-card animate__animated animate__fadeInUp">
+      <button
+        type="button"
+        class="kpi-card kpi-card--clickable animate__animated animate__fadeInUp"
+        (click)="goToListings()"
+        aria-label="Open all listings to review expired batches">
         <span class="kpi-card__icon kpi-card__icon--red" aria-hidden="true">
           <i class="pi pi-trash"></i>
         </span>
@@ -59,12 +73,13 @@
           <span class="kpi-card__label">Servings expired</span>
           <strong class="kpi-card__value">{{ data.totalServingsExpired | number }}</strong>
         </span>
-      </article>
+        <i class="pi pi-arrow-right kpi-card__chevron" aria-hidden="true"></i>
+      </button>
 
       <button
         type="button"
-        class="kpi-card kpi-card--action animate__animated animate__fadeInUp"
-        (click)="openPendingKyc.emit()"
+        class="kpi-card kpi-card--clickable animate__animated animate__fadeInUp"
+        (click)="goToAccounts('Pending')"
         aria-label="Review pending KYC approvals">
         <span class="kpi-card__icon kpi-card__icon--amber" aria-hidden="true">
           <i class="pi pi-id-card"></i>
@@ -76,9 +91,12 @@
         <i class="pi pi-arrow-right kpi-card__chevron" aria-hidden="true"></i>
       </button>
 
-      <article
-        class="kpi-card animate__animated animate__fadeInUp"
-        [class.kpi-card--alert]="data.staleQualityFlagsCount > 0">
+      <button
+        type="button"
+        class="kpi-card kpi-card--clickable animate__animated animate__fadeInUp"
+        [class.kpi-card--alert]="data.staleQualityFlagsCount > 0"
+        (click)="goToQualityAudit()"
+        aria-label="Open audit logs filtered to quality alerts">
         <span
           class="kpi-card__icon"
           [class.kpi-card__icon--red]="data.staleQualityFlagsCount > 0"
@@ -94,9 +112,14 @@
             {{ data.staleQualityFlagsCount | number }}
           </strong>
         </span>
-      </article>
+        <i class="pi pi-arrow-right kpi-card__chevron" aria-hidden="true"></i>
+      </button>
 
-      <article class="kpi-card animate__animated animate__fadeInUp">
+      <button
+        type="button"
+        class="kpi-card kpi-card--clickable animate__animated animate__fadeInUp"
+        (click)="goToListings()"
+        aria-label="Open all listings to review active batches">
         <span class="kpi-card__icon kpi-card__icon--blue" aria-hidden="true">
           <i class="pi pi-map"></i>
         </span>
@@ -104,9 +127,14 @@
           <span class="kpi-card__label">Active listings</span>
           <strong class="kpi-card__value">{{ data.activeListings | number }}</strong>
         </span>
-      </article>
+        <i class="pi pi-arrow-right kpi-card__chevron" aria-hidden="true"></i>
+      </button>
 
-      <article class="kpi-card animate__animated animate__fadeInUp">
+      <button
+        type="button"
+        class="kpi-card kpi-card--clickable animate__animated animate__fadeInUp"
+        (click)="goToAccounts('Approved', 'FoodDonor')"
+        aria-label="Open KYC and accounts filtered to approved donors">
         <span class="kpi-card__icon kpi-card__icon--emerald" aria-hidden="true">
           <i class="pi pi-shop"></i>
         </span>
@@ -114,9 +142,14 @@
           <span class="kpi-card__label">Approved donors</span>
           <strong class="kpi-card__value">{{ data.approvedDonors | number }}</strong>
         </span>
-      </article>
+        <i class="pi pi-arrow-right kpi-card__chevron" aria-hidden="true"></i>
+      </button>
 
-      <article class="kpi-card animate__animated animate__fadeInUp">
+      <button
+        type="button"
+        class="kpi-card kpi-card--clickable animate__animated animate__fadeInUp"
+        (click)="goToAccounts('Approved', 'VerifiedNGO')"
+        aria-label="Open KYC and accounts filtered to approved NGOs">
         <span class="kpi-card__icon kpi-card__icon--emerald" aria-hidden="true">
           <i class="pi pi-users"></i>
         </span>
@@ -124,9 +157,14 @@
           <span class="kpi-card__label">Approved NGOs</span>
           <strong class="kpi-card__value">{{ data.approvedNgos | number }}</strong>
         </span>
-      </article>
+        <i class="pi pi-arrow-right kpi-card__chevron" aria-hidden="true"></i>
+      </button>
 
-      <article class="kpi-card animate__animated animate__fadeInUp">
+      <button
+        type="button"
+        class="kpi-card kpi-card--clickable animate__animated animate__fadeInUp"
+        (click)="goToAccounts(undefined, undefined, false)"
+        aria-label="Open KYC and accounts filtered to deactivated accounts">
         <span class="kpi-card__icon kpi-card__icon--slate" aria-hidden="true">
           <i class="pi pi-user-minus"></i>
         </span>
@@ -134,7 +172,8 @@
           <span class="kpi-card__label">Deactivated accounts</span>
           <strong class="kpi-card__value">{{ data.deactivatedAccountsCount | number }}</strong>
         </span>
-      </article>
+        <i class="pi pi-arrow-right kpi-card__chevron" aria-hidden="true"></i>
+      </button>
     </section>
 
     <section class="chart-grid" aria-label="Waste analytics charts">

@@ -39,50 +39,77 @@
   </header>
 
   <div class="kpi-grid">
-    <article class="kpi-card surface-card">
+    <button
+      type="button"
+      class="kpi-card kpi-card--clickable surface-card"
+      (click)="goToLive('list')"
+      aria-label="Open the All Live Surplus list">
       <span class="kpi-card__icon"><i class="pi pi-bolt" aria-hidden="true"></i></span>
       <div class="kpi-card__body">
         <span class="text-xs muted">Live available batches</span>
         <strong>{{ liveListings().length }}</strong>
       </div>
-    </article>
+      <i class="pi pi-arrow-right kpi-card__arrow" aria-hidden="true"></i>
+    </button>
 
-    <article class="kpi-card surface-card">
+    <button
+      type="button"
+      class="kpi-card kpi-card--clickable surface-card"
+      (click)="goToLive('map')"
+      aria-label="Open the All Live Surplus map view">
       <span class="kpi-card__icon"><i class="pi pi-users" aria-hidden="true"></i></span>
       <div class="kpi-card__body">
         <span class="text-xs muted">Servings available nearby</span>
         <strong>{{ servingsAvailable() }}</strong>
       </div>
-    </article>
+      <i class="pi pi-arrow-right kpi-card__arrow" aria-hidden="true"></i>
+    </button>
 
-    <article class="kpi-card surface-card">
+    <button
+      type="button"
+      class="kpi-card kpi-card--clickable surface-card"
+      (click)="goToPickupFilter('active')"
+      aria-label="Open My Pickups filtered to active OTPs">
       <span class="kpi-card__icon"><i class="pi pi-key" aria-hidden="true"></i></span>
       <div class="kpi-card__body">
         <span class="text-xs muted">Active pickups</span>
         <strong>{{ activePickups() }}</strong>
       </div>
-    </article>
+      <i class="pi pi-arrow-right kpi-card__arrow" aria-hidden="true"></i>
+    </button>
 
-    <article class="kpi-card surface-card">
+    <button
+      type="button"
+      class="kpi-card kpi-card--clickable surface-card"
+      (click)="goToPickupFilter('completed')"
+      aria-label="Open My Pickups filtered to completed rescues">
       <span class="kpi-card__icon"><i class="pi pi-heart" aria-hidden="true"></i></span>
       <div class="kpi-card__body">
         <span class="text-xs muted">Completed rescues</span>
         <strong>{{ completedRescues() }}</strong>
       </div>
-    </article>
+      <i class="pi pi-arrow-right kpi-card__arrow" aria-hidden="true"></i>
+    </button>
   </div>
 
-  <p-tabs [(value)]="activeTab" [scrollable]="true">
+  <p-tabs
+    [value]="activeTab()"
+    (valueChange)="onTabChange($event)"
+    [scrollable]="true">
     <p-tablist>
       <p-tab value="feed">
         <i class="pi pi-bolt" aria-hidden="true"></i>
-        Live Surplus Feed
+        All Live Surplus
         <span class="tab-count">{{ liveListings().length }}</span>
       </p-tab>
       <p-tab value="pickups">
         <i class="pi pi-key" aria-hidden="true"></i>
         My Pickups &amp; OTPs
-        <span class="tab-count">{{ activePickups() }}</span>
+        <span
+          class="tab-count"
+          [attr.title]="activePickups() + ' active · ' + reservations().length + ' total pickups'">
+          {{ reservations().length }}
+        </span>
       </p-tab>
     </p-tablist>
 
@@ -90,6 +117,21 @@
       <p-tabpanel value="feed">
         <div class="feed-toolbar surface-card">
           <div class="feed-toolbar__filters">
+            <label class="filter-field filter-field--search">
+              <span class="filter-field__label">Search</span>
+              <span class="search-wrap">
+                <i class="pi pi-search" aria-hidden="true"></i>
+                <input
+                  pInputText
+                  type="search"
+                  [ngModel]="searchTerm()"
+                  (ngModelChange)="searchTerm.set($event)"
+                  placeholder="Food, donor or Kolkata locality"
+                  autocomplete="off"
+                  aria-label="Search live surplus by food, donor or Kolkata locality" />
+              </span>
+            </label>
+
             <label class="filter-field">
               <span class="filter-field__label">Category</span>
               <p-select
@@ -176,48 +218,51 @@
               (onClick)="loadFeed()"
             />
           </div>
-        } @else if (!liveListings().length) {
+        } @else if (!filteredLiveListings().length) {
           <div class="empty-state surface-card">
             <i class="pi pi-inbox" aria-hidden="true"></i>
-            <h3>{{ isFiltered() ? 'No batches match this filter' : 'No active surplus right now' }}</h3>
+            <h3>{{ isFiltered() ? 'No batches match this search' : 'No active surplus right now' }}</h3>
             <p class="text-sm muted">
               {{ isFiltered()
-                ? 'Try another food category or clear the filter to see every nearby batch.'
+                ? 'Try another food, donor or Kolkata locality, or clear the filters to see every nearby batch.'
                 : 'Verified donors nearby have no live batches yet. New surplus appears here instantly.' }}
             </p>
             @if (isFiltered()) {
               <p-button
-                label="Clear category filter"
+                label="Clear filters"
                 icon="pi pi-filter-slash"
                 type="button"
-                (onClick)="onCategoryChange('all')"
+                (onClick)="clearFilters()"
               />
             }
           </div>
         } @else if (viewMode() === 'map') {
           <app-ngo-live-map
-            [listings]="liveListings()"
+            [listings]="filteredLiveListings()"
             [originLatitude]="origin().latitude"
             [originLongitude]="origin().longitude"
             (claim)="openClaim($event)"
           />
         } @else {
           <div class="feed-grid">
-            @for (listing of liveListings(); track listing.id) {
+            @for (listing of filteredLiveListings(); track listing.id) {
               <article
-                class="feed-card surface-card animate__animated animate__fadeInUp animate__faster"
+                class="feed-card feed-card--clickable surface-card animate__animated animate__fadeInUp animate__faster"
                 [class.feed-card--new]="isNew(listing.id)"
-              >
+                role="button"
+                tabindex="0"
+                [attr.aria-label]="'Open surplus details for ' + listing.title"
+                (click)="openDetail(listing)"
+                (keydown.enter)="openDetail(listing)"
+                (keydown.space)="openDetail(listing); $event.preventDefault()">
                 <header class="feed-card__head">
                   <div class="feed-card__badges">
                     <app-status-badge kind="listing" [value]="listing.status" />
-                    <span class="category-chip">{{ categoryLabel(listing.foodCategory) }}</span>
                   </div>
                   <app-countdown-timer [expiresAtUtc]="listing.expiresAtUtc" />
                 </header>
 
                 <h2>{{ listing.title }}</h2>
-                <p class="feed-card__description text-sm">{{ listing.description }}</p>
 
                 <div class="feed-card__donor">
                   <span class="feed-card__donor-name">
@@ -230,28 +275,25 @@
                     [class.hygiene-star--good]="hygieneTone(listing.donorHygieneScore) === 'good'"
                     [class.hygiene-star--fair]="hygieneTone(listing.donorHygieneScore) === 'fair'"
                     [class.hygiene-star--poor]="hygieneTone(listing.donorHygieneScore) === 'poor'"
-                    [attr.aria-label]="'Donor hygiene score ' + listing.donorHygieneScore + ' out of 100'"
-                  >
+                    [attr.aria-label]="'Donor hygiene score ' + hygieneOutOfFive(listing.donorHygieneScore) + ' out of 5'">
                     <i class="pi pi-star-fill" aria-hidden="true"></i>
                     <strong>{{ hygieneOutOfFive(listing.donorHygieneScore) }}</strong>
                     <span class="hygiene-star__out">/ 5</span>
                   </span>
                 </div>
 
-                <div class="feed-card__meta">
-                  <app-status-badge kind="storage" [value]="listing.storageCondition" />
-
-                  @if (listing.hygieneConfirmed) {
-                    <span class="hygiene-shield">
-                      <i class="pi pi-shield" aria-hidden="true"></i>
-                      Hygiene confirmed
+                <div class="feed-card__servings">
+                  <div class="feed-card__servings-head">
+                    <span class="text-xs muted">
+                      {{ listing.remainingServings }} of {{ listing.totalServings }} servings
                     </span>
-                  } @else {
-                    <span class="hygiene-unconfirmed">
-                      <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
-                      Hygiene not confirmed
-                    </span>
-                  }
+                    <span class="text-xs muted">{{ remainingPercent(listing) }}%</span>
+                  </div>
+                  <p-progressBar
+                    [value]="remainingPercent(listing)"
+                    [showValue]="false"
+                    [style]="{ height: '9px' }"
+                  />
                 </div>
 
                 <div class="feed-card__distance">
@@ -259,31 +301,10 @@
                     <i class="pi pi-map-marker" aria-hidden="true"></i>
                     {{ distanceLabel(listing) }}
                   </span>
-                  <span
-                    class="servings-pill"
-                    [class.servings-pill--split]="listing.status === 'PartiallyReserved'"
-                  >
-                    <i class="pi pi-users" aria-hidden="true"></i>
-                    {{ listing.remainingServings }} / {{ listing.totalServings }} servings
-                  </span>
-                </div>
-
-                <div class="feed-card__servings">
-                  <div class="feed-card__servings-head">
-                    <span class="text-xs muted">{{ remainingPercent(listing) }}% still available</span>
-                    <span class="text-xs muted">
-                      {{ listing.remainingServings }} left
-                    </span>
-                  </div>
-                  <p-progressBar
-                    [value]="remainingPercent(listing)"
-                    [showValue]="false"
-                    [style]="{ height: '8px' }"
-                  />
                   @if (listing.status === 'PartiallyReserved') {
                     <span class="split-note text-xs">
                       <i class="pi pi-chart-pie" aria-hidden="true"></i>
-                      Split claim in progress · {{ reservedServings(listing) }} servings reserved
+                      {{ reservedServings(listing) }} portions reserved
                     </span>
                   }
                 </div>
@@ -294,9 +315,7 @@
                 </p>
 
                 <footer class="feed-card__foot">
-                  <span class="text-xs muted feed-card__prepared">
-                    Prepared {{ listing.preparedAtUtc | date: 'shortTime' }}
-                  </span>
+                  <span class="text-xs muted">Open details</span>
 
                   <div class="feed-card__cta">
                     <p-button
@@ -304,11 +323,9 @@
                       icon="pi pi-plus-circle"
                       type="button"
                       [disabled]="claimLimit(listing) < 1"
+                      (click)="$event.stopPropagation()"
                       (onClick)="openClaim(listing)"
                     />
-                    @if (claimLimit(listing) < 1) {
-                      <span class="text-xs muted">No claimable capacity</span>
-                    }
                   </div>
                 </footer>
               </article>
@@ -321,6 +338,7 @@
         <app-ngo-reservations
           [reservations]="reservations()"
           [loading]="loadingReservations()"
+          [initialFilter]="pickupFilter()"
           (changed)="onReservationsChanged()"
         />
       </p-tabpanel>
@@ -334,6 +352,17 @@
     (conflict)="onClaimConflict()"
     (goToPickups)="goToPickups()"
   />
+
+  <app-batch-detail-drawer [(visible)]="detailVisible" [detail]="detailView()">
+    @if (detailTarget(); as listing) {
+      <p-button
+        label="Claim Portions"
+        icon="pi pi-plus-circle"
+        type="button"
+        [disabled]="claimLimit(listing) < 1"
+        (onClick)="claimFromDetail()" />
+    }
+  </app-batch-detail-drawer>
 
   <p-confirmDialog />
 </section>

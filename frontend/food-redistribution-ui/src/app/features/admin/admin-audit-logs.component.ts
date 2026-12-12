@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -54,6 +55,7 @@ export class AdminAuditLogsComponent implements OnDestroy {
   private readonly admin = inject(AdminService);
   private readonly messages = inject(MessageService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
 
   protected readonly logs = signal<AuditLogItemDto[]>([]);
   protected readonly totalCount = signal(0);
@@ -96,6 +98,18 @@ export class AdminAuditLogsComponent implements OnDestroy {
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
+    const requestedAction = this.route.snapshot.queryParamMap.get('action');
+
+    if (requestedAction) {
+      this.action.set(requestedAction);
+    }
+
+    const requestedEntity = this.route.snapshot.queryParamMap.get('entityType');
+
+    if (requestedEntity) {
+      this.entityType.set(requestedEntity);
+    }
+
     this.loadLogs();
 
     effect(

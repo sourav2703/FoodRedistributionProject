@@ -15,6 +15,7 @@ import * as L from 'leaflet';
 import { ButtonModule } from 'primeng/button';
 import { LiveListingDto } from '../../core/models/listing.models';
 import { CountdownTimerComponent } from '../../shared/components/countdown-timer/countdown-timer.component';
+import { parseUtc } from '../../shared/utils/date.util';
 
 type PinTone = 'safe' | 'warning' | 'critical' | 'ngo';
 
@@ -105,7 +106,7 @@ export class NgoLiveMapComponent implements AfterViewInit, OnDestroy {
   }
 
   protected pinTone(expiresAtUtc: string): PinTone {
-    const remaining = new Date(expiresAtUtc).getTime() - Date.now();
+    const remaining = parseUtc(expiresAtUtc).getTime() - Date.now();
 
     if (!Number.isFinite(remaining) || remaining <= 0) {
       return 'critical';

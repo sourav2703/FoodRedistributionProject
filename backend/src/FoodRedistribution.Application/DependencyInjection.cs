@@ -16,6 +16,7 @@ public static class DependencyInjection
         services.AddScoped<AuthService>();
         services.AddScoped<AdminAccountService>();
         services.AddScoped<AdminAnalyticsService>();
+        services.AddScoped<AdminListingService>();
         services.AddScoped<ListingService>();
         services.AddScoped<ReservationService>();
         services.AddScoped<ListingExpirySweeper>();

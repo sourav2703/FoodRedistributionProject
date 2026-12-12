@@ -74,12 +74,25 @@ export class NavbarComponent {
     const role: UserRole | null = this.auth.userRole();
     const links: NavLink[] = [];
 
-    if (role === 'FoodDonor') {
-      links.push({ label: 'Dashboard', icon: 'pi pi-chart-pie', route: '/donor' });
-    } else if (role === 'VerifiedNGO') {
-      links.push({ label: 'Dashboard', icon: 'pi pi-chart-pie', route: '/ngo' });
+    if (role === 'VerifiedNGO') {
+      links.push(
+        { label: 'All Live Surplus', icon: 'pi pi-bolt', route: '/ngo/live' },
+        { label: 'My Pickups', icon: 'pi pi-key', route: '/ngo/pickups' },
+        { label: 'My Profile', icon: 'pi pi-user', route: '/profile' }
+      );
+    } else if (role === 'FoodDonor') {
+      links.push(
+        { label: 'My Batches', icon: 'pi pi-box', route: '/donor/batches' },
+        { label: 'Pending Handovers', icon: 'pi pi-hourglass', route: '/donor/handovers' },
+        { label: 'My Profile', icon: 'pi pi-user', route: '/profile' }
+      );
     } else if (role === 'Admin') {
-      links.push({ label: 'Console', icon: 'pi pi-shield', route: '/admin' });
+      links.push(
+        { label: 'Analytics', icon: 'pi pi-chart-bar', route: '/admin/analytics' },
+        { label: 'All Listings', icon: 'pi pi-list', route: '/admin/listings' },
+        { label: 'KYC & Accounts', icon: 'pi pi-id-card', route: '/admin/accounts' },
+        { label: 'Audit Logs', icon: 'pi pi-history', route: '/admin/audit-logs' }
+      );
     }
 
     if (role !== 'Admin' && this.auth.verificationStatus() !== 'Approved') {
@@ -90,6 +103,11 @@ export class NavbarComponent {
   });
 
   protected readonly userMenuItems: MenuItem[] = [
+    {
+      label: 'My Profile & KYC',
+      icon: 'pi pi-user',
+      command: () => void this.router.navigate(['/profile'])
+    },
     {
       label: 'Verification status',
       icon: 'pi pi-id-card',

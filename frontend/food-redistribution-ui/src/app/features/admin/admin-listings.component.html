@@ -1,0 +1,170 @@
+<section class="admin-listings">
+  <div class="listings-toolbar surface-card">
+    <label class="listings-search">
+      <span class="filter-field__label">Search</span>
+      <span class="search-wrap">
+        <i class="pi pi-search" aria-hidden="true"></i>
+        <input
+          pInputText
+          type="search"
+          [ngModel]="searchTerm()"
+          (ngModelChange)="searchTerm.set($event)"
+          placeholder="Title, donor or Kolkata pickup address"
+          autocomplete="off"
+          aria-label="Search listings by title, donor or Kolkata pickup address" />
+      </span>
+    </label>
+
+    <label class="listings-category">
+      <span class="filter-field__label">Category</span>
+      <p-select
+        [options]="categoryOptions"
+        optionLabel="label"
+        optionValue="value"
+        [ngModel]="categoryFilter()"
+        (ngModelChange)="onCategoryChange($event)"
+        appendTo="body"
+        ariaLabel="Filter listings by food category"
+      />
+    </label>
+
+    <p-button
+      label="Reset"
+      icon="pi pi-filter-slash"
+      severity="secondary"
+      [text]="true"
+      (onClick)="resetFilters()" />
+  </div>
+
+  <div class="filter-chips" role="group" aria-label="Filter listings by status">
+    @for (chip of statusChips; track chip.value) {
+      <button
+        type="button"
+        class="filter-chip"
+        [class.filter-chip--active]="statusFilter() === chip.value"
+        (click)="setStatusFilter(chip.value)">
+        {{ chip.label }}
+      </button>
+    }
+  </div>
+
+  <div class="listings-meta row-between">
+    <p class="text-xs muted">
+      {{ filteredListings().length }} of {{ listings().length }} listings · newest first
+    </p>
+    <span class="text-xs muted" aria-hidden="true">Click any card for full details</span>
+  </div>
+
+  @if (error(); as message) {
+    <div class="listings-alert" role="alert">
+      <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+      <span>
+        <strong>Listing directory unavailable.</strong>
+        {{ message }}
+      </span>
+      <p-button
+        label="Retry"
+        icon="pi pi-refresh"
+        size="small"
+        [text]="true"
+        (onClick)="loadListings()" />
+    </div>
+  }
+
+  @if (loading()) {
+    <div class="listing-grid" aria-busy="true" aria-label="Loading listing directory">
+      @for (row of [1, 2, 3, 4]; track row) {
+        <div class="surface-card listing-skeleton">
+          <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 40%"></span>
+          <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 72%"></span>
+          <span class="skeleton-shimmer skeleton-shimmer--card"></span>
+        </div>
+      }
+    </div>
+  } @else if (!filteredListings().length) {
+    <div class="listings-empty surface-card">
+      <i class="pi pi-inbox" aria-hidden="true"></i>
+      <h3>No listings match these filters</h3>
+      <p class="text-sm muted">Try another status, category or search term.</p>
+      <p-button label="Reset filters" icon="pi pi-filter-slash" (onClick)="resetFilters()" />
+    </div>
+  } @else {
+    <div class="listing-grid">
+      @for (listing of filteredListings(); track listing.id) {
+        <article
+          class="listing-card surface-card animate__animated animate__fadeInUp animate__faster"
+          role="button"
+          tabindex="0"
+          [attr.aria-label]="'Open details for ' + listing.title"
+          (click)="openDetail(listing)"
+          (keydown.enter)="openDetail(listing)"
+          (keydown.space)="openDetail(listing); $event.preventDefault()">
+          <header class="listing-card__head">
+            <div class="listing-card__badges">
+              <app-status-badge kind="listing" [value]="listing.status" />
+              @if (listing.reservationCount > 0) {
+                <span class="claims-pill">
+                  <i class="pi pi-users" aria-hidden="true"></i>
+                  {{ listing.reservationCount }}
+                  {{ listing.reservationCount === 1 ? 'claim' : 'claims' }}
+                </span>
+              }
+            </div>
+            @if (
+              listing.status === 'Available' ||
+              listing.status === 'PartiallyReserved' ||
+              listing.status === 'Reserved'
+            ) {
+              <app-countdown-timer [expiresAtUtc]="listing.expiresAtUtc" />
+            }
+          </header>
+
+          <h3>{{ listing.title }}</h3>
+
+          <div class="listing-card__donor">
+            <span class="listing-card__donor-name">
+              <i class="pi pi-shop" aria-hidden="true"></i>
+              {{ listing.donorName }}
+            </span>
+            <span
+              class="hygiene-star"
+              [class.hygiene-star--good]="hygieneTone(listing.donorHygieneScore) === 'good'"
+              [class.hygiene-star--fair]="hygieneTone(listing.donorHygieneScore) === 'fair'"
+              [class.hygiene-star--poor]="hygieneTone(listing.donorHygieneScore) === 'poor'">
+              <i class="pi pi-star-fill" aria-hidden="true"></i>
+              <strong>{{ hygieneFive(listing.donorHygieneScore) }}</strong>
+              <span class="hygiene-star__out">/ 5</span>
+            </span>
+          </div>
+
+          <div class="listing-card__servings">
+            <div class="listing-card__servings-head">
+              <span class="text-xs muted">
+                {{ listing.remainingServings }} of {{ listing.totalServings }} servings
+              </span>
+              <span class="text-xs muted">{{ remainingPercent(listing) }}%</span>
+            </div>
+            <p-progressBar
+              [value]="remainingPercent(listing)"
+              [showValue]="false"
+              [style]="{ height: '9px' }" />
+          </div>
+
+          <p class="listing-card__address text-sm">
+            <i class="pi pi-map-marker" aria-hidden="true"></i>
+            <span class="wrap-anywhere">{{ listing.pickupAddress }}</span>
+          </p>
+
+          <footer class="listing-card__foot">
+            <span class="text-xs muted">{{ listing.foodCategory }}</span>
+            <span class="text-xs muted">
+              Open details <i class="pi pi-arrow-right" aria-hidden="true"></i>
+            </span>
+          </footer>
+        </article>
+      }
+    </div>
+  }
+
+  <app-batch-detail-drawer [(visible)]="detailVisible" [detail]="detailView()" />
+</section>

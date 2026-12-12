@@ -53,54 +53,108 @@
   </header>
 
   <div class="kpi-grid">
-    <article class="kpi-card surface-card">
+    <button
+      type="button"
+      class="kpi-card kpi-card--clickable surface-card"
+      (click)="goToBatchFilter('active')"
+      aria-label="Open My Batches filtered to active batches">
       <span class="kpi-card__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
       <div class="kpi-card__body">
         <span class="text-xs muted">Active batches</span>
         <strong>{{ activeBatches() }}</strong>
       </div>
-    </article>
+      <i class="pi pi-arrow-right kpi-card__arrow" aria-hidden="true"></i>
+    </button>
 
-    <article class="kpi-card surface-card">
+    <button
+      type="button"
+      class="kpi-card kpi-card--clickable surface-card"
+      (click)="goToBatchFilter('active')"
+      aria-label="Open My Batches filtered to active servings">
       <span class="kpi-card__icon"><i class="pi pi-users" aria-hidden="true"></i></span>
       <div class="kpi-card__body">
         <span class="text-xs muted">Servings remaining</span>
         <strong>{{ servingsRemaining() }}</strong>
       </div>
-    </article>
+      <i class="pi pi-arrow-right kpi-card__arrow" aria-hidden="true"></i>
+    </button>
 
-    <article class="kpi-card surface-card">
+    <button
+      type="button"
+      class="kpi-card kpi-card--clickable surface-card"
+      (click)="goToBatchFilter('completed')"
+      aria-label="Open My Batches filtered to completed history">
       <span class="kpi-card__icon"><i class="pi pi-heart" aria-hidden="true"></i></span>
       <div class="kpi-card__body">
         <span class="text-xs muted">Servings rescued</span>
         <strong>{{ servingsRescued() }}</strong>
       </div>
-    </article>
+      <i class="pi pi-arrow-right kpi-card__arrow" aria-hidden="true"></i>
+    </button>
 
-    <article class="kpi-card surface-card">
+    <button
+      type="button"
+      class="kpi-card kpi-card--clickable surface-card"
+      (click)="goToHandovers()"
+      aria-label="Open pending handovers">
       <span class="kpi-card__icon"><i class="pi pi-hourglass" aria-hidden="true"></i></span>
       <div class="kpi-card__body">
         <span class="text-xs muted">Pending handovers</span>
         <strong>{{ pendingHandovers() }}</strong>
       </div>
-    </article>
+      <i class="pi pi-arrow-right kpi-card__arrow" aria-hidden="true"></i>
+    </button>
   </div>
 
-  <p-tabs [(value)]="activeTab" [scrollable]="true">
+  <p-tabs
+    [value]="activeTab()"
+    (valueChange)="onTabChange($event)"
+    [scrollable]="true">
     <p-tablist>
-      <p-tab value="active">
-        <i class="pi pi-bolt" aria-hidden="true"></i>
-        Active &amp; reserved
-        <span class="tab-count">{{ activeListings().length }}</span>
+      <p-tab value="batches">
+        <i class="pi pi-box" aria-hidden="true"></i>
+        My Batches
+        <span class="tab-count">{{ listings().length }}</span>
       </p-tab>
-      <p-tab value="history">
-        <i class="pi pi-history" aria-hidden="true"></i>
-        Completed &amp; expired
+      <p-tab value="handovers">
+        <i class="pi pi-hourglass" aria-hidden="true"></i>
+        Pending Handovers
+        <span class="tab-count">{{ pendingHandovers() }}</span>
       </p-tab>
     </p-tablist>
 
     <p-tabpanels>
-      <p-tabpanel value="active">
+      <p-tabpanel value="batches">
+        <div class="batch-toolbar surface-card">
+          <label class="batch-search">
+            <span class="text-xs muted batch-toolbar__label">Search</span>
+            <span class="search-wrap">
+              <i class="pi pi-search" aria-hidden="true"></i>
+              <input
+                pInputText
+                type="search"
+                [ngModel]="searchTerm()"
+                (ngModelChange)="searchTerm.set($event)"
+                placeholder="Food, pickup area or Kolkata locality"
+                autocomplete="off"
+                aria-label="Search batches by food or Kolkata locality" />
+            </span>
+          </label>
+
+          <div class="filter-chips" role="group" aria-label="Filter batches by status">
+            @for (filter of ['all', 'active', 'completed', 'expired']; track filter) {
+              <button
+                type="button"
+                class="filter-chip"
+                [class.filter-chip--active]="batchFilter() === filter"
+                (click)="setBatchFilter($any(filter))">
+                {{ batchFilterLabel($any(filter)) }}
+                <span class="filter-chip__count">{{ countForFilter($any(filter)) }}</span>
+              </button>
+            }
+          </div>
+        </div>
+
         @if (loading()) {
           <div class="loading-grid" aria-busy="true" aria-label="Loading surplus batches">
             @for (row of [1, 2, 3]; track row) {
@@ -119,12 +173,14 @@
             <p class="text-sm muted">{{ loadError() }}</p>
             <p-button label="Retry" icon="pi pi-refresh" type="button" (onClick)="loadListings()" />
           </div>
-        } @else if (!activeListings().length) {
+        } @else if (!filteredBatches().length) {
           <div class="empty-state surface-card">
             <i class="pi pi-inbox" aria-hidden="true"></i>
-            <h3>No active surplus batches</h3>
+            <h3>{{ listings().length ? 'No batches match this view' : 'No surplus batches yet' }}</h3>
             <p class="text-sm muted">
-              Post your first batch and verified NGOs nearby will see it the moment it goes live.
+              {{ listings().length
+                ? 'Try another status chip, clear the search, or post a fresh batch.'
+                : 'Post your first batch and verified NGOs nearby will see it the moment it goes live.' }}
             </p>
             <p-button
               label="Post Surplus Batch"
@@ -135,28 +191,31 @@
           </div>
         } @else {
           <div class="batch-grid">
-            @for (listing of activeListings(); track listing.id) {
-              <article class="batch-card surface-card animate__animated animate__fadeInUp animate__faster">
+            @for (listing of filteredBatches(); track listing.id) {
+              <article
+                class="batch-card batch-card--clickable surface-card animate__animated animate__fadeInUp animate__faster"
+                role="button"
+                tabindex="0"
+                [attr.aria-label]="'Open batch details for ' + listing.title"
+                (click)="openDetail(listing)"
+                (keydown.enter)="openDetail(listing)"
+                (keydown.space)="openDetail(listing); $event.preventDefault()">
                 <header class="batch-card__head">
                   <div class="batch-card__title">
                     <div class="batch-card__badges">
                       <app-status-badge kind="listing" [value]="listing.status" />
-                      <span class="category-chip">{{ categoryLabel(listing.foodCategory) }}</span>
                     </div>
                     <h2>{{ listing.title }}</h2>
                   </div>
-                  <app-countdown-timer [expiresAtUtc]="listing.expiresAtUtc" />
+
+                  @if (
+                    listing.status === 'Available' ||
+                    listing.status === 'PartiallyReserved' ||
+                    listing.status === 'Reserved'
+                  ) {
+                    <app-countdown-timer [expiresAtUtc]="listing.expiresAtUtc" />
+                  }
                 </header>
-
-                <p class="batch-card__description text-sm">{{ listing.description }}</p>
-
-                <div class="batch-card__meta">
-                  <app-status-badge kind="storage" [value]="listing.storageCondition" />
-                  <span class="hygiene-shield">
-                    <i class="pi pi-shield" aria-hidden="true"></i>
-                    Hygiene confirmed
-                  </span>
-                </div>
 
                 <div class="batch-card__servings">
                   <div class="batch-card__servings-head">
@@ -169,7 +228,7 @@
                   <p-progressBar
                     [value]="remainingPercent(listing)"
                     [showValue]="false"
-                    [style]="{ height: '8px' }"
+                    [style]="{ height: '9px' }"
                   />
                 </div>
 
@@ -178,188 +237,106 @@
                   <span>{{ listing.pickupAddress }}</span>
                 </p>
 
-                @if (listing.reservations.length) {
-                  <button
-                    type="button"
-                    class="claims-toggle"
-                    [attr.aria-expanded]="isExpanded(listing.id)"
-                    (click)="toggleExpanded(listing.id)"
-                  >
-                    <span>
+                <div class="batch-card__foot">
+                  @if (listing.reservations.length) {
+                    <span class="claim-summary text-xs">
                       <i class="pi pi-users" aria-hidden="true"></i>
                       {{ listing.reservations.length }}
                       {{ listing.reservations.length === 1 ? 'claim' : 'claims' }} ·
                       {{ reservedCount(listing) }} awaiting handover
                     </span>
-                    <i
-                      class="pi"
-                      [class.pi-chevron-down]="!isExpanded(listing.id)"
-                      [class.pi-chevron-up]="isExpanded(listing.id)"
-                      aria-hidden="true"
-                    ></i>
-                  </button>
-
-                  @if (isExpanded(listing.id)) {
-                    <div class="claims-list">
-                      @for (reservation of listing.reservations; track reservation.id) {
-                        <div class="claim-row">
-                          <div class="claim-row__ngo">
-                            <strong>{{ reservation.ngoName }}</strong>
-                            <span class="text-xs muted">
-                              {{ reservation.distributingAgencyName ?? 'Agency not provided' }}
-                            </span>
-                          </div>
-
-                          <div class="claim-row__facts">
-                            <span class="servings-chip">{{ reservation.claimedServings }} servings</span>
-                            <span class="claim-row__volunteer text-xs">
-                              <i class="pi pi-user" aria-hidden="true"></i>
-                              {{ reservation.assignedVolunteerName }}
-                            </span>
-                          </div>
-
-                          <div class="claim-row__status">
-                            <app-status-badge kind="reservation" [value]="reservation.status" />
-                          </div>
-
-                          <div class="claim-row__foot">
-                            <span
-                              [class]="'claim-row__freshness text-xs claim-row__freshness--' + freshnessTone(reservation)"
-                            >
-                              <i class="pi pi-info-circle" aria-hidden="true"></i>
-                              {{ freshnessText(reservation) }}
-                            </span>
-
-                            @if (reservation.qualityRemarks) {
-                              <p class="claim-row__remarks text-xs">
-                                “{{ reservation.qualityRemarks }}”
-                              </p>
-                            }
-                          </div>
-
-                          @if (reservation.status === 'Reserved') {
-                            <p-button
-                              label="Verify OTP & Handover"
-                              icon="pi pi-key"
-                              size="small"
-                              type="button"
-                              (onClick)="openHandover(reservation)"
-                            />
-                          }
-                        </div>
-                      }
-                    </div>
+                  } @else {
+                    <span class="text-xs muted">No NGO claims yet</span>
                   }
-                } @else {
-                  <p class="batch-card__noclaims text-xs muted">
-                    No NGO claims yet — this batch is visible to verified NGOs nearby.
-                  </p>
-                }
+
+                  <span class="text-xs muted">Open details <i class="pi pi-arrow-right" aria-hidden="true"></i></span>
+                </div>
               </article>
             }
           </div>
         }
       </p-tabpanel>
 
-      <p-tabpanel value="history">
+      <p-tabpanel value="handovers">
+        <div class="batch-toolbar surface-card">
+          <label class="batch-search">
+            <span class="text-xs muted batch-toolbar__label">Search</span>
+            <span class="search-wrap">
+              <i class="pi pi-search" aria-hidden="true"></i>
+              <input
+                pInputText
+                type="search"
+                [ngModel]="searchTerm()"
+                (ngModelChange)="searchTerm.set($event)"
+                placeholder="NGO, batch or pickup area"
+                autocomplete="off"
+                aria-label="Search pending handovers by NGO, batch or pickup area" />
+            </span>
+          </label>
+        </div>
+
         @if (loading()) {
-          <div class="loading-grid" aria-busy="true" aria-label="Loading batch history">
+          <div class="loading-grid" aria-busy="true" aria-label="Loading pending handovers">
             @for (row of [1, 2]; track row) {
               <div class="surface-card skeleton-card">
-                <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 48%"></span>
-                <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 84%"></span>
+                <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 42%"></span>
+                <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 72%"></span>
                 <span class="skeleton-shimmer skeleton-shimmer--card"></span>
               </div>
             }
           </div>
-        } @else if (loadError()) {
+        } @else if (!filteredHandovers().length) {
           <div class="empty-state surface-card">
-            <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
-            <h3>Could not load batch history</h3>
-            <p class="text-sm muted">{{ loadError() }}</p>
-            <p-button label="Retry" icon="pi pi-refresh" type="button" (onClick)="loadListings()" />
-          </div>
-        } @else if (!historyListings().length) {
-          <div class="empty-state surface-card">
-            <i class="pi pi-history" aria-hidden="true"></i>
-            <h3>No completed batches yet</h3>
+            <i class="pi pi-hourglass" aria-hidden="true"></i>
+            <h3>No pending handovers</h3>
             <p class="text-sm muted">
-              Verified handovers and expired batches will be archived here with their pickup trail.
+              OTP handovers waiting for a donor verification appear here with the NGO volunteer
+              details.
             </p>
           </div>
         } @else {
           <div class="batch-grid">
-            @for (listing of historyListings(); track listing.id) {
-              <article class="batch-card batch-card--history surface-card animate__animated animate__fadeInUp animate__faster">
+            @for (handover of filteredHandovers(); track handover.reservation.id) {
+              <article class="batch-card handover-card surface-card">
                 <header class="batch-card__head">
                   <div class="batch-card__title">
                     <div class="batch-card__badges">
-                      <app-status-badge kind="listing" [value]="listing.status" />
-                      <span class="category-chip">{{ categoryLabel(listing.foodCategory) }}</span>
+                      <app-status-badge kind="reservation" [value]="handover.reservation.status" />
                     </div>
-                    <h2>{{ listing.title }}</h2>
+                    <h2>{{ handover.listing.title }}</h2>
+                    <p class="text-xs muted handover-card__ngo">
+                      {{ handover.reservation.ngoName }}
+                      @if (handover.reservation.distributingAgencyName) {
+                        · {{ handover.reservation.distributingAgencyName }}
+                      }
+                    </p>
                   </div>
-                  <span class="history-stamp text-xs muted">{{ listing.status }}</span>
+                  <app-countdown-timer [expiresAtUtc]="handover.listing.expiresAtUtc" />
                 </header>
 
-                <p class="batch-card__description text-sm">{{ listing.description }}</p>
-
-                <div class="batch-card__meta">
-                  <app-status-badge kind="storage" [value]="listing.storageCondition" />
-                  <span class="hygiene-shield">
-                    <i class="pi pi-shield" aria-hidden="true"></i>
-                    Hygiene confirmed
+                <div class="handover-facts">
+                  <span class="servings-chip">{{ handover.reservation.claimedServings }} servings</span>
+                  <span class="text-xs muted">
+                    <i class="pi pi-user" aria-hidden="true"></i>
+                    {{ handover.reservation.assignedVolunteerName }}
                   </span>
-                </div>
-
-                <div class="batch-card__servings">
-                  <div class="batch-card__servings-head">
-                    <span class="text-xs muted">
-                      {{ listing.totalServings - listing.remainingServings }} of
-                      {{ listing.totalServings }} servings collected
-                    </span>
-                    <strong class="text-xs">{{ rescuedPercent(listing) }}%</strong>
-                  </div>
-                  <p-progressBar
-                    [value]="rescuedPercent(listing)"
-                    [showValue]="false"
-                    [style]="{ height: '8px' }"
-                  />
                 </div>
 
                 <p class="batch-card__address text-sm">
                   <i class="pi pi-map-marker" aria-hidden="true"></i>
-                  <span>{{ listing.pickupAddress }}</span>
+                  <span>{{ handover.listing.pickupAddress }}</span>
                 </p>
 
-                @if (listing.reservations.length) {
-                  <div class="claims-list claims-list--static">
-                    @for (reservation of listing.reservations; track reservation.id) {
-                      <div class="claim-row claim-row--compact">
-                        <div class="claim-row__ngo">
-                          <strong>{{ reservation.ngoName }}</strong>
-                          <span class="text-xs muted">
-                            {{ reservation.distributingAgencyName ?? 'Agency not provided' }}
-                          </span>
-                        </div>
-                        <div class="claim-row__facts">
-                          <span class="servings-chip">{{ reservation.claimedServings }} servings</span>
-                          <span class="claim-row__volunteer text-xs">{{ reservation.assignedVolunteerName }}</span>
-                        </div>
-                        <div class="claim-row__status">
-                          <app-status-badge kind="reservation" [value]="reservation.status" />
-                        </div>
-                        @if (reservation.qualityRemarks) {
-                          <p class="claim-row__remarks text-xs">“{{ reservation.qualityRemarks }}”</p>
-                        }
-                      </div>
-                    }
-                  </div>
-                } @else {
-                  <p class="batch-card__noclaims text-xs muted">
-                    This batch expired without a confirmed handover.
-                  </p>
-                }
+                <div class="batch-card__foot">
+                  <app-status-badge kind="listing" [value]="handover.listing.status" />
+                  <p-button
+                    label="Verify OTP & Handover"
+                    icon="pi pi-key"
+                    size="small"
+                    type="button"
+                    (onClick)="openHandover(handover.reservation)"
+                  />
+                </div>
               </article>
             }
           </div>
@@ -375,4 +352,20 @@
     [reservation]="selectedReservation()"
     (handedOver)="onHandoverCompleted()"
   />
+
+  <app-batch-detail-drawer [(visible)]="detailVisible" [detail]="detailView()">
+    @if (detailReservedReservation()) {
+      <p-button
+        label="Verify OTP & Handover"
+        icon="pi pi-key"
+        type="button"
+        (onClick)="openHandoverFromDetail()" />
+    }
+    <p-button
+      label="Post Surplus Batch"
+      icon="pi pi-plus"
+      [outlined]="true"
+      type="button"
+      (onClick)="openPostDialog()" />
+  </app-batch-detail-drawer>
 </section>

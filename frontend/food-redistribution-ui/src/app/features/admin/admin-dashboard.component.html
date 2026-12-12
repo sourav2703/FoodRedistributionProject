@@ -34,11 +34,20 @@
     </div>
   </header>
 
-  <p-tabs [(value)]="activeTab" [scrollable]="true" class="admin-tabs">
+  <p-tabs
+    [value]="activeTab()"
+    (valueChange)="onTabChange($event)"
+    [scrollable]="true"
+    class="admin-tabs">
     <p-tablist>
       <p-tab value="analytics">
         <i class="pi pi-chart-bar" aria-hidden="true"></i>
-        Waste Analytics
+        Analytics
+      </p-tab>
+      <p-tab value="listings">
+        <i class="pi pi-list" aria-hidden="true"></i>
+        All Listings
+        <span class="tab-count">{{ analytics()?.totalListings ?? 0 }}</span>
       </p-tab>
       <p-tab value="accounts">
         <i class="pi pi-id-card" aria-hidden="true"></i>
@@ -56,8 +65,11 @@
         <app-admin-analytics
           [analytics]="analytics()"
           [loading]="loadingAnalytics()"
-          [error]="analyticsError()"
-          (openPendingKyc)="openPendingKyc()" />
+          [error]="analyticsError()" />
+      </p-tabpanel>
+
+      <p-tabpanel value="listings">
+        <app-admin-listings [refreshTick]="refreshTick()" />
       </p-tabpanel>
 
       <p-tabpanel value="accounts">

@@ -568,5 +568,13 @@ public class ReservationService
             listing.DonorId,
             listing.Donor?.FullName ?? string.Empty,
             listing.Donor?.PhoneNumber ?? string.Empty,
-            ngo.DistributingAgencyName);
+            ngo.DistributingAgencyName,
+            listing.Description,
+            listing.FoodCategory,
+            listing.StorageCondition,
+            listing.PreparedAtUtc,
+            listing.TotalServings,
+            listing.RemainingServings,
+            listing.HygieneConfirmed,
+            listing.Donor?.HygieneScore ?? 100m);
 }

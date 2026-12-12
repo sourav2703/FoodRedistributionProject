@@ -48,7 +48,7 @@ public class DbInitializerTests : IDisposable
         first.AuditLogs.Should().Be(24);
 
         var donor1 = await db.Users.SingleAsync(u => u.Email == DbInitializer.Donor1Email);
-        donor1.HygieneScore.Should().Be(5.0m);
+        donor1.HygieneScore.Should().Be(100.0m);
         donor1.VerificationStatus.Should().Be(VerificationStatus.Approved);
         hasher.Verify(DbInitializer.DonorDemoPassword, donor1.PasswordHash).Should().BeTrue();
 

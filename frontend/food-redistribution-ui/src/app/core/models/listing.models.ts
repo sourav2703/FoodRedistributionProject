@@ -127,6 +127,15 @@ export interface NgoReservationDto {
   donorName: string;
   donorPhoneNumber: string;
   distributingAgencyName: string | null;
+  /** Listing context enriched for the pickup detail drawer. */
+  listingDescription: string;
+  listingFoodCategory: FoodCategory;
+  listingStorageCondition: StorageCondition;
+  listingPreparedAtUtc: string;
+  listingTotalServings: number;
+  listingRemainingServings: number;
+  listingHygieneConfirmed: boolean;
+  donorHygieneScore: number;
 }
 
 /** Payload for POST /api/reservations/{reservationId}/verify-handover. */

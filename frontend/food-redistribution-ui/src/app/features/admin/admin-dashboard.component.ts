@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  signal
+} from '@angular/core';
+import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -12,8 +21,9 @@ import { AdminService } from '../../core/services/admin.service';
 import { AdminAccountsComponent } from './admin-accounts.component';
 import { AdminAnalyticsComponent } from './admin-analytics.component';
 import { AdminAuditLogsComponent } from './admin-audit-logs.component';
+import { AdminListingsComponent } from './admin-listings.component';
 
-type AdminTab = 'analytics' | 'accounts' | 'audit';
+type AdminTab = 'analytics' | 'listings' | 'accounts' | 'audit';
 
 interface AccountsRequest {
   status: VerificationStatus | 'All';
@@ -33,6 +43,7 @@ interface AccountsRequest {
     TagModule,
     TabsModule,
     AdminAnalyticsComponent,
+    AdminListingsComponent,
     AdminAccountsComponent,
     AdminAuditLogsComponent
   ],
@@ -41,11 +52,14 @@ interface AccountsRequest {
   styleUrl: './admin-dashboard.component.css'
 })
 export class AdminDashboardComponent {
+  readonly section = input<string>('analytics');
+
   protected readonly auth = inject(AuthService);
 
   private readonly admin = inject(AdminService);
   private readonly messages = inject(MessageService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
 
   protected readonly activeTab = signal<AdminTab>('analytics');
   protected readonly analytics = signal<AdminAnalyticsDto | null>(null);
@@ -57,6 +71,38 @@ export class AdminDashboardComponent {
 
   constructor() {
     this.loadAnalytics();
+
+    effect(
+      () => {
+        const section = this.section();
+        const tab: AdminTab =
+          section === 'listings'
+            ? 'listings'
+            : section === 'accounts'
+              ? 'accounts'
+              : section === 'audit'
+                ? 'audit'
+                : 'analytics';
+
+        this.activeTab.set(tab);
+      },
+      { allowSignalWrites: true }
+    );
+  }
+
+  protected onTabChange(value: string | number): void {
+    const path =
+      value === 'listings'
+        ? '/admin/listings'
+        : value === 'accounts'
+          ? '/admin/accounts'
+          : value === 'audit'
+            ? '/admin/audit-logs'
+            : '/admin/analytics';
+
+    if (!this.router.url.startsWith(path)) {
+      void this.router.navigate([path]);
+    }
   }
 
   protected loadAnalytics(background = false): void {
@@ -109,15 +155,6 @@ export class AdminDashboardComponent {
         life: 3000
       });
     }, 400);
-  }
-
-  /** Jump from the pending-KYC KPI straight to the filtered accounts tab. */
-  protected openPendingKyc(): void {
-    this.accountsRequest.update((request) => ({
-      status: 'Pending',
-      nonce: request.nonce + 1
-    }));
-    this.activeTab.set('accounts');
   }
 
   /** An account action changes pending/KYC counters, so refresh the KPI snapshot. */

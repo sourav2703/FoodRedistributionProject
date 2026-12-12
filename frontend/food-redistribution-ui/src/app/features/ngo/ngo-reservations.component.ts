@@ -3,26 +3,44 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   input,
   output,
   signal
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
+import { InputTextModule } from 'primeng/inputtext';
 import { problemMessage } from '../../core/http/problem-details.util';
+import { BatchDetail } from '../../core/models/batch-detail.models';
 import { NgoReservationDto } from '../../core/models/listing.models';
 import { ReservationsService } from '../../core/services/reservations.service';
+import { BatchDetailDrawerComponent } from '../../shared/components/batch-detail-drawer/batch-detail-drawer.component';
 import { CountdownTimerComponent } from '../../shared/components/countdown-timer/countdown-timer.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 
-/** The NGO's claims: active pickups with OTP + cancel first, completed history below. */
+type PickupFilter = 'all' | 'active' | 'completed' | 'cancelled';
+
+/**
+ * The NGO's claims: live OTPs, completed rescues and stale/cancelled history, with instant
+ * search, status chips and a shared detail drawer.
+ */
 @Component({
   selector: 'app-ngo-reservations',
   standalone: true,
-  imports: [DatePipe, ButtonModule, CountdownTimerComponent, StatusBadgeComponent],
+  imports: [
+    FormsModule,
+    DatePipe,
+    ButtonModule,
+    InputTextModule,
+    BatchDetailDrawerComponent,
+    CountdownTimerComponent,
+    StatusBadgeComponent
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './ngo-reservations.component.html',
   styleUrl: './ngo-reservations.component.css'
@@ -30,6 +48,8 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
 export class NgoReservationsComponent {
   readonly reservations = input.required<NgoReservationDto[]>();
   readonly loading = input(false);
+  /** Route query (`/ngo/pickups?filter=active|completed|cancelled`) seeds the chip state. */
+  readonly initialFilter = input<string>('all');
   readonly changed = output<void>();
 
   private readonly reservationService = inject(ReservationsService);
@@ -38,6 +58,10 @@ export class NgoReservationsComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly cancellingId = signal<string | null>(null);
+  protected readonly statusFilter = signal<PickupFilter>('all');
+  protected readonly searchTerm = signal('');
+  protected readonly detailVisible = signal(false);
+  protected readonly detailTarget = signal<NgoReservationDto | null>(null);
 
   protected readonly active = computed(() =>
     this.reservations().filter((reservation) => reservation.status === 'Reserved')
@@ -46,6 +70,109 @@ export class NgoReservationsComponent {
   protected readonly history = computed(() =>
     this.reservations().filter((reservation) => reservation.status !== 'Reserved')
   );
+
+  protected readonly filteredActive = computed(() => this.applySearch(this.active()));
+  protected readonly filteredHistory = computed(() => this.applySearch(this.history()));
+
+  protected readonly counts = computed(() => {
+    const reservations = this.reservations();
+
+    return {
+      all: reservations.length,
+      active: reservations.filter((reservation) => reservation.status === 'Reserved').length,
+      completed: reservations.filter((reservation) => reservation.status === 'PickedUp').length,
+      cancelled: reservations.filter(
+        (reservation) =>
+          reservation.status === 'Cancelled' || reservation.status === 'RejectedStale'
+      ).length
+    };
+  });
+
+  protected readonly showActive = computed(
+    () => this.statusFilter() === 'all' || this.statusFilter() === 'active'
+  );
+
+  protected readonly showHistory = computed(() => this.statusFilter() !== 'active');
+
+  protected readonly completedOnly = computed(() => this.statusFilter() === 'completed');
+  protected readonly cancelledOnly = computed(() => this.statusFilter() === 'cancelled');
+
+  protected readonly visibleHistory = computed(() => {
+    const history = this.filteredHistory();
+
+    if (this.completedOnly()) {
+      return history.filter((reservation) => reservation.status === 'PickedUp');
+    }
+
+    if (this.cancelledOnly()) {
+      return history.filter(
+        (reservation) =>
+          reservation.status === 'Cancelled' || reservation.status === 'RejectedStale'
+      );
+    }
+
+    return history;
+  });
+
+  protected readonly detailView = computed<BatchDetail | null>(() => {
+    const reservation = this.detailTarget();
+
+    if (!reservation) {
+      return null;
+    }
+
+    return {
+      id: reservation.id,
+      title: reservation.listingTitle,
+      description: reservation.listingDescription,
+      foodCategory: reservation.listingFoodCategory,
+      storageCondition: reservation.listingStorageCondition,
+      status: reservation.status,
+      statusKind: 'reservation',
+      expiresAtUtc: reservation.listingExpiresAtUtc,
+      preparedAtUtc: reservation.listingPreparedAtUtc,
+      donorName: reservation.donorName,
+      donorHygieneScore: reservation.donorHygieneScore,
+      hygieneConfirmed: reservation.listingHygieneConfirmed,
+      totalServings: reservation.listingTotalServings,
+      remainingServings: reservation.listingRemainingServings,
+      pickupAddress: reservation.pickupAddress,
+      latitude: reservation.latitude,
+      longitude: reservation.longitude,
+      otpCode: reservation.pickupOtpCode,
+      volunteerName: reservation.assignedVolunteerName,
+      claimedServings: reservation.claimedServings,
+      reservationCount: 1
+    };
+  });
+
+  constructor() {
+    effect(
+      () => {
+        const requested = this.initialFilter();
+
+        if (requested === 'active' || requested === 'completed' || requested === 'cancelled') {
+          this.statusFilter.set(requested);
+        } else {
+          this.statusFilter.set('all');
+        }
+      },
+      { allowSignalWrites: true }
+    );
+  }
+
+  protected setStatusFilter(filter: PickupFilter): void {
+    this.statusFilter.set(filter);
+  }
+
+  protected clearSearch(): void {
+    this.searchTerm.set('');
+  }
+
+  protected openDetail(reservation: NgoReservationDto): void {
+    this.detailTarget.set(reservation);
+    this.detailVisible.set(true);
+  }
 
   protected copyOtp(reservation: NgoReservationDto): void {
     void this.writeClipboard(reservation.pickupOtpCode).then((copied) => {
@@ -89,6 +216,15 @@ export class NgoReservationsComponent {
     });
   }
 
+  protected cancelFromDetail(): void {
+    const reservation = this.detailTarget();
+    this.detailVisible.set(false);
+
+    if (reservation) {
+      this.confirmCancel(reservation);
+    }
+  }
+
   protected freshnessLabel(reservation: NgoReservationDto): string {
     if (reservation.status === 'PickedUp') {
       return 'Freshness verified';
@@ -107,6 +243,22 @@ export class NgoReservationsComponent {
       return 'stale';
     }
     return 'neutral';
+  }
+
+  private applySearch(reservations: NgoReservationDto[]): NgoReservationDto[] {
+    const term = this.searchTerm().trim().toLowerCase();
+
+    if (!term) {
+      return reservations;
+    }
+
+    return reservations.filter(
+      (reservation) =>
+        reservation.listingTitle.toLowerCase().includes(term) ||
+        reservation.donorName.toLowerCase().includes(term) ||
+        reservation.pickupAddress.toLowerCase().includes(term) ||
+        (reservation.distributingAgencyName ?? '').toLowerCase().includes(term)
+    );
   }
 
   private cancel(reservation: NgoReservationDto): void {

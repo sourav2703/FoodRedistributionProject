@@ -454,6 +454,104 @@ img {
   pointer-events: none;
 }
 
+/* ------------------------------------------------------ search & chips */
+
+.search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  width: 100%;
+}
+
+.search-wrap > i {
+  position: absolute;
+  left: 11px;
+  z-index: 1;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  pointer-events: none;
+}
+
+.search-wrap > input {
+  width: 100%;
+  min-width: 0;
+  padding-left: 34px;
+}
+
+.filter-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-soft);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+}
+
+.filter-chip:hover {
+  background: var(--color-surface-muted);
+  border-color: #cbd5e1;
+}
+
+.filter-chip--active {
+  background: var(--brand-primary-soft);
+  border-color: #6ee7b7;
+  color: var(--brand-primary-dark);
+}
+
+.filter-chip__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: rgba(15, 23, 42, 0.06);
+  font-size: 0.66rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Every KPI tile is a navigation affordance with a visible arrow cue. */
+.kpi-card--clickable {
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  transition: transform 160ms ease-out, box-shadow 160ms ease-out,
+    border-color 160ms ease-out;
+}
+
+.kpi-card--clickable:hover {
+  transform: translateY(-2px);
+  border-color: #a7f3d0;
+  box-shadow: var(--shadow-md);
+}
+
+.kpi-card__arrow {
+  margin-left: auto;
+  color: var(--color-muted);
+  font-size: 0.72rem;
+  flex: 0 0 auto;
+}
+
 /* --------------------------------------------------------- PrimeNG glue */
 
 .p-toast {
