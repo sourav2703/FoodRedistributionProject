@@ -177,6 +177,65 @@ public class ListingEndpointsTests
             .Should().Be("ACCOUNT_PENDING");
     }
 
+    [Fact]
+    public async Task Cancel_UnclaimedBatch_MarksExpiredAndWritesAudit()
+    {
+        var donor = await _factory.CreateUserAsync(UserRole.FoodDonor, VerificationStatus.Approved);
+        using var client = await ApiTestHelpers.CreateAuthorizedClientForUserAsync(_factory, donor.Email);
+
+        var created = await client.PostAsJsonAsync(
+            "/api/listings",
+            ApiTestHelpers.BuildListingPayload(totalServings: 40));
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        var listingId = ApiTestHelpers.GetGuid(await ApiTestHelpers.ReadJsonAsync(created), "id");
+
+        var response = await client.PostAsync($"/api/listings/{listingId}/cancel", null);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await ApiTestHelpers.ReadJsonAsync(response);
+        ApiTestHelpers.GetString(body, "status").Should().Be("Expired");
+
+        var persisted = await _factory.QueryDbAsync(db =>
+            db.FoodListings.SingleAsync(l => l.Id == listingId));
+        persisted.Status.Should().Be(ListingStatus.Expired);
+        persisted.RemainingServings.Should().Be(40);
+
+        var auditExists = await _factory.QueryDbAsync(db =>
+            db.AuditLogs.AnyAsync(a =>
+                a.Action == "ListingCancelled" && a.EntityId == listingId.ToString()));
+        auditExists.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Cancel_ClaimedBatch_IsRejected()
+    {
+        var donor = await _factory.CreateUserAsync(UserRole.FoodDonor, VerificationStatus.Approved);
+        using var donorClient = await ApiTestHelpers.CreateAuthorizedClientForUserAsync(_factory, donor.Email);
+
+        var created = await donorClient.PostAsJsonAsync(
+            "/api/listings",
+            ApiTestHelpers.BuildListingPayload(totalServings: 40));
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        var listingId = ApiTestHelpers.GetGuid(await ApiTestHelpers.ReadJsonAsync(created), "id");
+
+        var ngo = await _factory.CreateUserAsync(
+            UserRole.VerifiedNGO,
+            VerificationStatus.Approved,
+            maxServingCapacity: 20);
+        using var ngoClient = await ApiTestHelpers.CreateAuthorizedClientForUserAsync(_factory, ngo.Email);
+
+        var claim = await ngoClient.PostAsJsonAsync(
+            $"/api/listings/{listingId}/claim",
+            new { requestedServings = 10, assignedVolunteerName = "Volunteer One" });
+        claim.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var response = await donorClient.PostAsync($"/api/listings/{listingId}/cancel", null);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        var problem = await ApiTestHelpers.ReadJsonAsync(response);
+        ApiTestHelpers.GetString(problem, "code").Should().Be("LISTING_NOT_CANCELLABLE");
+    }
+
     private static JsonElement FindListing(JsonElement listings, Guid id) =>
         listings.EnumerateArray().Single(e => e.GetProperty("id").GetGuid() == id);
 }

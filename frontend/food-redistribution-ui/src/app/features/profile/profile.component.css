@@ -138,6 +138,118 @@
   margin: 0;
 }
 
+.profile-address {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--color-text-soft);
+  font-size: 0.92rem;
+}
+
+.profile-address i {
+  margin-top: 3px;
+  color: var(--brand-primary);
+}
+
+.profile-card__head-tags {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.security-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.security-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: #fbfdfc;
+}
+
+.security-item div {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.security-item p {
+  margin: 2px 0 0;
+  line-height: 1.45;
+}
+
+.dialog-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.edit-profile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.edit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.edit-grid__wide {
+  grid-column: 1 / -1;
+}
+
+.edit-map__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.edit-map__head label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-text-soft);
+}
+
+.edit-map__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.edit-map__canvas {
+  width: 100%;
+  height: 240px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+:host ::ng-deep .edit-map__canvas .leaflet-container {
+  font: inherit;
+}
+
+.edit-map__hint {
+  margin: 4px 0 0;
+}
+
 .document-list {
   display: flex;
   flex-direction: column;
@@ -202,5 +314,9 @@
   :host ::ng-deep .profile-header__actions .p-button {
     width: 100%;
     justify-content: center;
+  }
+
+  .edit-grid {
+    grid-template-columns: 1fr;
   }
 }

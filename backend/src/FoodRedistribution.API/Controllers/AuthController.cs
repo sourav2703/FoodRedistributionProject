@@ -14,12 +14,20 @@ public class AuthController : ControllerBase
 {
     private readonly AuthService _authService;
     private readonly ICurrentUserService _currentUser;
+    private readonly IWebHostEnvironment _environment;
 
-    public AuthController(AuthService authService, ICurrentUserService currentUser)
+    public AuthController(
+        AuthService authService,
+        ICurrentUserService currentUser,
+        IWebHostEnvironment environment)
     {
         _authService = authService;
         _currentUser = currentUser;
+        _environment = environment;
     }
+
+    private bool ExposeDevOtp =>
+        _environment.IsDevelopment() || _environment.IsEnvironment("Testing");
 
     /// <summary>Multipart registration for FoodDonor or VerifiedNGO accounts, including KYC uploads.</summary>
     [HttpPost("register")]
@@ -61,6 +69,70 @@ public class AuthController : ControllerBase
         return Ok(response);
     }
 
+    /// <summary>Sends a five-minute, single-use login OTP. Development also returns a preview.</summary>
+    [HttpPost("request-login-otp")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(OtpDispatchResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<OtpDispatchResponse>> RequestLoginOtp(
+        [FromBody] RequestLoginOtpRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _authService.RequestLoginOtpAsync(
+            request.Email,
+            ExposeDevOtp,
+            cancellationToken);
+
+        return Ok(result);
+    }
+
+    /// <summary>Exchanges a valid login OTP for the same JWT/refresh pair as password login.</summary>
+    [HttpPost("verify-login-otp")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<AuthResponse>> VerifyLoginOtp(
+        [FromBody] VerifyLoginOtpRequest request,
+        CancellationToken cancellationToken)
+    {
+        var response = await _authService.VerifyLoginOtpAsync(
+            request,
+            _currentUser.IpAddress,
+            cancellationToken);
+
+        return Ok(response);
+    }
+
+    /// <summary>Sends a five-minute password-reset OTP. Development also returns a preview.</summary>
+    [HttpPost("forgot-password")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(OtpDispatchResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<OtpDispatchResponse>> ForgotPassword(
+        [FromBody] ForgotPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _authService.ForgotPasswordAsync(
+            request.Email,
+            ExposeDevOtp,
+            cancellationToken);
+
+        return Ok(result);
+    }
+
+    /// <summary>Resets the password after OTP verification and revokes every active session.</summary>
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> ResetPassword(
+        [FromBody] ResetPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _authService.ResetPasswordAsync(
+            request,
+            _currentUser.IpAddress,
+            cancellationToken);
+
+        return NoContent();
+    }
+
     [HttpPost("logout")]
     [Authorize]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -84,6 +156,57 @@ public class AuthController : ControllerBase
     {
         var profile = await _authService.GetProfileAsync(CurrentUserId(), cancellationToken);
         return Ok(profile);
+    }
+
+    /// <summary>Updates phone, address, coordinates and NGO agency/capacity.</summary>
+    [HttpPut("profile")]
+    [Authorize]
+    [ProducesResponseType(typeof(UserProfileDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<UserProfileDto>> UpdateProfile(
+        [FromBody] UpdateProfileRequest request,
+        CancellationToken cancellationToken)
+    {
+        var profile = await _authService.UpdateProfileAsync(
+            CurrentUserId(),
+            request,
+            _currentUser.IpAddress,
+            cancellationToken);
+
+        return Ok(profile);
+    }
+
+    /// <summary>
+    /// Changes the password and revokes every other active refresh token. Pass the caller's
+    /// current refresh token to keep this device signed in.
+    /// </summary>
+    [HttpPost("change-password")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> ChangePassword(
+        [FromBody] ChangePasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _authService.ChangePasswordAsync(
+            CurrentUserId(),
+            request,
+            _currentUser.IpAddress,
+            cancellationToken);
+
+        return NoContent();
+    }
+
+    /// <summary>Signs the account out everywhere by revoking all active refresh tokens.</summary>
+    [HttpPost("logout-all")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> LogoutAll(CancellationToken cancellationToken)
+    {
+        await _authService.LogoutAllAsync(
+            CurrentUserId(),
+            _currentUser.IpAddress,
+            cancellationToken);
+
+        return NoContent();
     }
 
     /// <summary>Allows a Rejected account to upload replacement KYC documents.</summary>

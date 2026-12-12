@@ -37,6 +37,7 @@ try
     builder.Host.UseSerilog();
 
     builder.Services.AddApplication();
+    builder.Services.AddMemoryCache();
     builder.Services.AddInfrastructure(builder.Configuration);
 
     builder.Services

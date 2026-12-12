@@ -15,6 +15,7 @@ import { ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableLazyLoadEvent, TableModule } from 'primeng/table';
@@ -30,9 +31,17 @@ interface FilterOption {
   value: string;
 }
 
+interface MetadataEntry {
+  key: string;
+  value: string;
+}
+
 const SEARCH_DEBOUNCE_MS = 350;
 
-/** Read-only, server-paged audit trail with debounced search and JSON row expansion. */
+/**
+ * Read-only, server-paged audit trail with debounced search, human-readable summaries and a
+ * centered activity-detail dialog. Rows never expose raw GUIDs or JSON in the table.
+ */
 @Component({
   selector: 'app-admin-audit-logs',
   standalone: true,
@@ -40,6 +49,7 @@ const SEARCH_DEBOUNCE_MS = 350;
     FormsModule,
     DatePipe,
     ButtonModule,
+    DialogModule,
     InputTextModule,
     SelectModule,
     TableModule,
@@ -66,6 +76,9 @@ export class AdminAuditLogsComponent implements OnDestroy {
   protected readonly searchTerm = signal('');
   protected readonly action = signal('All');
   protected readonly entityType = signal('All');
+  protected readonly exporting = signal(false);
+  protected readonly detailVisible = signal(false);
+  protected readonly selectedLog = signal<AuditLogItemDto | null>(null);
 
   protected readonly first = computed(() => (this.page() - 1) * this.pageSize());
 
@@ -77,7 +90,12 @@ export class AdminAuditLogsComponent implements OnDestroy {
     { label: 'User activated', value: 'UserActivated' },
     { label: 'User deactivated', value: 'UserDeactivated' },
     { label: 'KYC resubmitted', value: 'KycResubmitted' },
+    { label: 'Profile updated', value: 'ProfileUpdated' },
+    { label: 'Password changed', value: 'PasswordChanged' },
+    { label: 'Password reset', value: 'PasswordReset' },
+    { label: 'Signed out everywhere', value: 'LoggedOutAllDevices' },
     { label: 'Listing created', value: 'ListingCreated' },
+    { label: 'Listing cancelled', value: 'ListingCancelled' },
     { label: 'Listing expired', value: 'ListingExpired' },
     { label: 'Reservation claimed', value: 'ReservationClaimed' },
     { label: 'Reservation cancelled', value: 'ReservationCancelled' },
@@ -223,6 +241,11 @@ export class AdminAuditLogsComponent implements OnDestroy {
     this.loadLogs();
   }
 
+  protected openDetail(log: AuditLogItemDto): void {
+    this.selectedLog.set(log);
+    this.detailVisible.set(true);
+  }
+
   protected actionLabel(action: string): string {
     return action
       .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
@@ -230,13 +253,17 @@ export class AdminAuditLogsComponent implements OnDestroy {
   }
 
   protected actionSeverity(action: string): TagSeverity {
-    if (action === 'QualityAlert' || action.includes('Reject')) {
+    if (action === 'QualityAlert' || action.includes('Reject') || action.includes('Cancel')) {
       return 'danger';
     }
-    if (action.includes('Deactivate')) {
+    if (action.includes('Deactivate') || action === 'LoggedOutAllDevices') {
       return 'warn';
     }
-    if (action.includes('Approved') || action === 'ReservationPickedUp') {
+    if (
+      action.includes('Approved') ||
+      action === 'ReservationPickedUp' ||
+      action === 'ProfileUpdated'
+    ) {
       return 'success';
     }
     return 'secondary';
@@ -270,36 +297,159 @@ export class AdminAuditLogsComponent implements OnDestroy {
     }
   }
 
-  protected actorLabel(role: string | null): string {
-    return role ?? 'System';
-  }
-
-  protected shortId(id: string | null): string {
-    if (!id) {
-      return '—';
+  protected actorRoleLabel(role: string | null): string {
+    switch (role) {
+      case 'FoodDonor':
+        return 'Food donor';
+      case 'VerifiedNGO':
+        return 'Verified NGO';
+      case 'Admin':
+        return 'Administrator';
+      default:
+        return role || 'System';
     }
-    return id.length > 12 ? `${id.slice(0, 8)}…` : id;
   }
 
-  protected detailsPreview(detailsJson: string | null): string {
-    if (!detailsJson) {
-      return 'No structured details';
-    }
-
-    const compact = this.formatDetails(detailsJson).replace(/\s+/g, ' ').trim();
-    return compact.length > 72 ? `${compact.slice(0, 72)}…` : compact;
+  protected actorName(log: AuditLogItemDto): string {
+    return log.actorName || log.actorEmail || 'System / automated';
   }
 
-  protected formatDetails(detailsJson: string | null): string {
-    if (!detailsJson) {
-      return 'No structured details were recorded for this entry.';
+  protected detailsSummary(log: AuditLogItemDto): string {
+    return log.summary || 'No summary recorded for this entry.';
+  }
+
+  protected metadata(log: AuditLogItemDto | null): MetadataEntry[] {
+    if (!log?.detailsJson) {
+      return [];
     }
 
     try {
-      return JSON.stringify(JSON.parse(detailsJson) as unknown, null, 2);
+      const parsed = JSON.parse(log.detailsJson) as unknown;
+
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return [{ key: 'details', value: String(parsed) }];
+      }
+
+      return Object.entries(parsed as Record<string, unknown>).map(([key, value]) => ({
+        key: this.humanizeKey(key),
+        value: this.formatValue(value)
+      }));
     } catch {
-      return detailsJson;
+      return [{ key: 'details', value: log.detailsJson }];
     }
+  }
+
+  protected exportCsv(): void {
+    if (this.exporting()) {
+      return;
+    }
+
+    this.exporting.set(true);
+    const action = this.action();
+    const entityType = this.entityType();
+    const search = this.searchTerm().trim();
+
+    this.admin
+      .getAuditLogs({
+        action: action === 'All' ? undefined : action,
+        entityType: entityType === 'All' ? undefined : entityType,
+        search: search || undefined,
+        page: 1,
+        pageSize: 100
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (result) => {
+          this.exporting.set(false);
+          this.downloadCsv(result.items);
+          this.messages.add({
+            severity: 'success',
+            summary: 'Audit CSV exported',
+            detail: `${result.items.length} filtered entr${result.items.length === 1 ? 'y' : 'ies'} written to audit-logs.csv.`,
+            life: 4000
+          });
+        },
+        error: (error: unknown) => {
+          this.exporting.set(false);
+          this.messages.add({
+            severity: 'error',
+            summary: 'Export failed',
+            detail: problemMessage(error, 'The audit trail could not be exported.'),
+            life: 6000
+          });
+        }
+      });
+  }
+
+  private downloadCsv(logs: AuditLogItemDto[]): void {
+    const header = [
+      'When (UTC)',
+      'Action',
+      'Actor',
+      'Actor email',
+      'Actor role',
+      'Entity type',
+      'Entity id',
+      'Summary',
+      'IP address'
+    ];
+
+    const rows = logs.map((log) => [
+      log.createdAtUtc,
+      this.actionLabel(log.action),
+      log.actorName ?? '',
+      log.actorEmail ?? '',
+      this.actorRoleLabel(log.actorRole),
+      log.entityType,
+      log.entityId,
+      this.detailsSummary(log),
+      log.ipAddress ?? ''
+    ]);
+
+    const csv = [header, ...rows]
+      .map((row) => row.map((value) => this.csvCell(value)).join(','))
+      .join('\r\n');
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'audit-logs.csv';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  private csvCell(value: string): string {
+    return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+  }
+
+  private humanizeKey(key: string): string {
+    return key
+      .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+      .replace(/_/g, ' ')
+      .replace(/^./, (character) => character.toUpperCase());
+  }
+
+  private formatValue(value: unknown): string {
+    if (value === null || value === undefined) {
+      return '—';
+    }
+
+    if (typeof value === 'boolean') {
+      return value ? 'Yes' : 'No';
+    }
+
+    if (typeof value === 'object') {
+      try {
+        return JSON.stringify(value);
+      } catch {
+        return String(value);
+      }
+    }
+
+    return String(value);
   }
 
   private clearSearchTimer(): void {

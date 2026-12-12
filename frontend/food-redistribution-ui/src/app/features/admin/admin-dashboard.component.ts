@@ -2,17 +2,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  effect,
+  computed,
   inject,
   input,
   signal
 } from '@angular/core';
-import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
-import { TabsModule } from 'primeng/tabs';
 import { AuthService } from '../../core/auth/auth.service';
 import { problemMessage } from '../../core/http/problem-details.util';
 import { VerificationStatus } from '../../core/models/auth.models';
@@ -23,7 +21,7 @@ import { AdminAnalyticsComponent } from './admin-analytics.component';
 import { AdminAuditLogsComponent } from './admin-audit-logs.component';
 import { AdminListingsComponent } from './admin-listings.component';
 
-type AdminTab = 'analytics' | 'listings' | 'accounts' | 'audit';
+type AdminSection = 'analytics' | 'listings' | 'accounts' | 'audit';
 
 interface AccountsRequest {
   status: VerificationStatus | 'All';
@@ -31,9 +29,8 @@ interface AccountsRequest {
 }
 
 /**
- * Admin console shell: a single header plus three tabs (waste analytics, KYC & account
- * governance, audit trail). This component owns the analytics snapshot so the tab badge and
- * the KPI cards always agree, and fans a refresh tick out to the two server-paged tabs.
+ * Admin console shell. Navigation lives exclusively in the top navbar, so each route renders
+ * exactly one section here instead of a second, duplicate tab strip.
  */
 @Component({
   selector: 'app-admin-dashboard',
@@ -41,7 +38,6 @@ interface AccountsRequest {
   imports: [
     ButtonModule,
     TagModule,
-    TabsModule,
     AdminAnalyticsComponent,
     AdminListingsComponent,
     AdminAccountsComponent,
@@ -59,9 +55,20 @@ export class AdminDashboardComponent {
   private readonly admin = inject(AdminService);
   private readonly messages = inject(MessageService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly router = inject(Router);
 
-  protected readonly activeTab = signal<AdminTab>('analytics');
+  protected readonly activeSection = computed<AdminSection>(() => {
+    switch (this.section()) {
+      case 'listings':
+        return 'listings';
+      case 'accounts':
+        return 'accounts';
+      case 'audit':
+        return 'audit';
+      default:
+        return 'analytics';
+    }
+  });
+
   protected readonly analytics = signal<AdminAnalyticsDto | null>(null);
   protected readonly loadingAnalytics = signal(true);
   protected readonly analyticsError = signal<string | null>(null);
@@ -71,38 +78,6 @@ export class AdminDashboardComponent {
 
   constructor() {
     this.loadAnalytics();
-
-    effect(
-      () => {
-        const section = this.section();
-        const tab: AdminTab =
-          section === 'listings'
-            ? 'listings'
-            : section === 'accounts'
-              ? 'accounts'
-              : section === 'audit'
-                ? 'audit'
-                : 'analytics';
-
-        this.activeTab.set(tab);
-      },
-      { allowSignalWrites: true }
-    );
-  }
-
-  protected onTabChange(value: string | number): void {
-    const path =
-      value === 'listings'
-        ? '/admin/listings'
-        : value === 'accounts'
-          ? '/admin/accounts'
-          : value === 'audit'
-            ? '/admin/audit-logs'
-            : '/admin/analytics';
-
-    if (!this.router.url.startsWith(path)) {
-      void this.router.navigate([path]);
-    }
   }
 
   protected loadAnalytics(background = false): void {
@@ -136,7 +111,7 @@ export class AdminDashboardComponent {
       });
   }
 
-  /** Header quick refresh: reload the KPI snapshot and re-query both paged tabs. */
+  /** Header quick refresh: reload the KPI snapshot and re-query the active paged section. */
   protected refreshAll(): void {
     if (this.refreshing()) {
       return;
@@ -151,7 +126,7 @@ export class AdminDashboardComponent {
       this.messages.add({
         severity: 'info',
         summary: 'Console refreshed',
-        detail: 'Analytics, accounts and audit logs have been reloaded.',
+        detail: 'Analytics, accounts, listings and audit logs have been reloaded.',
         life: 3000
       });
     }, 400);

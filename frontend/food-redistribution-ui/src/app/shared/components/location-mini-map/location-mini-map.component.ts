@@ -23,6 +23,7 @@ import * as L from 'leaflet';
       #mapHost
       class="mini-map__canvas"
       role="application"
+      [style.--mini-map-height]="height() + 'px'"
       [attr.aria-label]="label()"
     ></div>
   `,
@@ -58,6 +59,7 @@ export class LocationMiniMapComponent implements AfterViewInit, OnDestroy {
   readonly longitude = input.required<number>();
   readonly label = input('Pickup location');
   readonly zoom = input(15);
+  readonly height = input(210);
 
   @ViewChild('mapHost', { static: true })
   private mapHost!: ElementRef<HTMLDivElement>;

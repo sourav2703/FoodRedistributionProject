@@ -99,6 +99,30 @@ export interface LiveListingDto {
 /** Backwards-compatible alias used by earlier sprints. */
 export type ListingFeedItemDto = LiveListingDto;
 
+/** GET /api/listings/{id} — full projection for the dedicated /listings/:id page. */
+export interface ListingDetailDto {
+  id: string;
+  title: string;
+  description: string;
+  foodCategory: FoodCategory;
+  totalServings: number;
+  remainingServings: number;
+  storageCondition: StorageCondition;
+  hygieneConfirmed: boolean;
+  preparedAtUtc: string;
+  expiresAtUtc: string;
+  pickupAddress: string;
+  latitude: number;
+  longitude: number;
+  status: ListingStatus;
+  createdAtUtc: string;
+  donorId: string;
+  donorName: string;
+  donorPhoneNumber: string | null;
+  donorHygieneScore: number;
+  reservations: DonorReservationDto[];
+}
+
 /** Payload for POST /api/listings/{listingId}/claim. */
 export interface ClaimListingRequest {
   requestedServings: number;

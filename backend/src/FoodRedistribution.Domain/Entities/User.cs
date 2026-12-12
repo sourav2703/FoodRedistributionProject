@@ -9,6 +9,7 @@ public class User : BaseEntity
     public string Email { get; set; } = string.Empty;
     public string PasswordHash { get; set; } = string.Empty;
     public string PhoneNumber { get; set; } = string.Empty;
+    public string? Address { get; set; }
     public UserRole Role { get; set; }
     public VerificationStatus VerificationStatus { get; set; } = VerificationStatus.Pending;
 

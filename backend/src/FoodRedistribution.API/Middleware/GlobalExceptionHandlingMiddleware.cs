@@ -49,11 +49,11 @@ public class GlobalExceptionHandlingMiddleware
                 "The resource was modified by another request. Reload and retry.",
                 "LISTING_CONCURRENCY_CONFLICT"),
 
-            NotFoundException => (
+            NotFoundException notFound => (
                 StatusCodes.Status404NotFound,
                 "Resource not found",
-                exception.Message,
-                (string?)null),
+                notFound.Message,
+                notFound.Code),
 
             UnauthorizedException unauthorized => (
                 StatusCodes.Status401Unauthorized,

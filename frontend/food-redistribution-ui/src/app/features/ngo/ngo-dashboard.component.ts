@@ -22,7 +22,6 @@ import { TabsModule } from 'primeng/tabs';
 import { AuthService } from '../../core/auth/auth.service';
 import { problemMessage } from '../../core/http/problem-details.util';
 import { KOLKATA_DEFAULT_COORDINATES } from '../../core/models/auth.models';
-import { BatchDetail } from '../../core/models/batch-detail.models';
 import {
   FOOD_CATEGORY_LABELS,
   FOOD_CATEGORY_OPTIONS,
@@ -34,7 +33,6 @@ import {
 import { ListingsService } from '../../core/services/listings.service';
 import { ReservationsService } from '../../core/services/reservations.service';
 import { SignalRService } from '../../core/services/signalr.service';
-import { BatchDetailDrawerComponent } from '../../shared/components/batch-detail-drawer/batch-detail-drawer.component';
 import { CountdownTimerComponent } from '../../shared/components/countdown-timer/countdown-timer.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import { hygieneOutOfFive, hygieneTone } from '../../shared/utils/hygiene.util';
@@ -66,7 +64,6 @@ interface GeoOrigin {
     ProgressBarModule,
     SelectModule,
     TabsModule,
-    BatchDetailDrawerComponent,
     CountdownTimerComponent,
     StatusBadgeComponent,
     ClaimBatchDialogComponent,
@@ -115,8 +112,6 @@ export class NgoDashboardComponent implements OnDestroy {
   protected readonly claimDialogVisible = signal(false);
   protected readonly claimTarget = signal<LiveListingDto | null>(null);
   protected readonly searchTerm = signal('');
-  protected readonly detailVisible = signal(false);
-  protected readonly detailTarget = signal<LiveListingDto | null>(null);
 
   protected readonly pickupFilter = computed(() => this.filter() ?? 'all');
 
@@ -134,35 +129,6 @@ export class NgoDashboardComponent implements OnDestroy {
         listing.donorName.toLowerCase().includes(term) ||
         listing.pickupAddress.toLowerCase().includes(term)
     );
-  });
-
-  protected readonly detailView = computed<BatchDetail | null>(() => {
-    const listing = this.detailTarget();
-
-    if (!listing) {
-      return null;
-    }
-
-    return {
-      id: listing.id,
-      title: listing.title,
-      description: listing.description,
-      foodCategory: listing.foodCategory,
-      storageCondition: listing.storageCondition,
-      status: listing.status,
-      statusKind: 'listing',
-      expiresAtUtc: listing.expiresAtUtc,
-      preparedAtUtc: listing.preparedAtUtc,
-      donorName: listing.donorName,
-      donorHygieneScore: listing.donorHygieneScore,
-      hygieneConfirmed: listing.hygieneConfirmed,
-      totalServings: listing.totalServings,
-      remainingServings: listing.remainingServings,
-      pickupAddress: listing.pickupAddress,
-      latitude: listing.latitude,
-      longitude: listing.longitude,
-      distanceKm: listing.distanceKm
-    };
   });
 
   protected readonly ngoName = computed(
@@ -275,7 +241,6 @@ export class NgoDashboardComponent implements OnDestroy {
           this.loadingFeed.set(false);
           this.feedError.set(null);
           this.syncClaimTarget(listings);
-          this.syncDetailTarget(listings);
         },
         error: (error: unknown) => {
           if (requestId !== this.feedRequestId) {
@@ -428,17 +393,7 @@ export class NgoDashboardComponent implements OnDestroy {
   }
 
   protected openDetail(listing: LiveListingDto): void {
-    this.detailTarget.set(listing);
-    this.detailVisible.set(true);
-  }
-
-  protected claimFromDetail(): void {
-    const listing = this.detailTarget();
-    this.detailVisible.set(false);
-
-    if (listing) {
-      this.openClaim(listing);
-    }
+    void this.router.navigate(['/listings', listing.id]);
   }
 
   protected onCategoryChange(value: CategoryFilter): void {
@@ -610,16 +565,6 @@ export class NgoDashboardComponent implements OnDestroy {
     }
 
     this.claimTarget.set(listings.find((listing) => listing.id === current.id) ?? null);
-  }
-
-  private syncDetailTarget(listings: LiveListingDto[]): void {
-    const current = this.detailTarget();
-
-    if (!current) {
-      return;
-    }
-
-    this.detailTarget.set(listings.find((listing) => listing.id === current.id) ?? null);
   }
 
   private clearRefreshTimer(): void {

@@ -19,6 +19,11 @@
 
     <div class="profile-header__actions">
       <p-button
+        label="Edit Profile"
+        icon="pi pi-pencil"
+        type="button"
+        (onClick)="openEditProfile()" />
+      <p-button
         label="Refresh"
         icon="pi pi-refresh"
         severity="secondary"
@@ -133,6 +138,11 @@
           <h2><i class="pi pi-map-marker" aria-hidden="true"></i> Saved location</h2>
         </header>
 
+        <p class="profile-address text-sm">
+          <i class="pi pi-map-marker" aria-hidden="true"></i>
+          <strong>{{ user.address || 'No street address saved yet — use Edit Profile to add one.' }}</strong>
+        </p>
+
         @if (hasCoordinates()) {
           <p class="text-sm muted profile-coordinates">
             Registered Kolkata coordinates:
@@ -150,7 +160,13 @@
       <article class="profile-card surface-card profile-card--wide">
         <header class="profile-card__head">
           <h2><i class="pi pi-file" aria-hidden="true"></i> KYC documents</h2>
-          <span class="text-xs muted">{{ user.documents.length }} uploaded</span>
+          <div class="profile-card__head-tags">
+            <p-tag
+              [value]="user.verificationStatus"
+              [severity]="statusSeverity(user.verificationStatus)"
+              [icon]="statusIcon(user.verificationStatus)" />
+            <span class="text-xs muted">{{ user.documents.length }} uploaded</span>
+          </div>
         </header>
 
         @if (!user.documents.length) {
@@ -181,6 +197,46 @@
           </ul>
         }
       </article>
+
+      <article class="profile-card surface-card profile-card--wide">
+        <header class="profile-card__head">
+          <h2><i class="pi pi-lock" aria-hidden="true"></i> Security</h2>
+        </header>
+
+        <div class="security-grid">
+          <div class="security-item">
+            <div>
+              <strong>Change password</strong>
+              <p class="text-xs muted">
+                Verifies your current password, then signs out every other device.
+              </p>
+            </div>
+            <p-button
+              label="Change Password"
+              icon="pi pi-key"
+              [outlined]="true"
+              type="button"
+              (onClick)="openChangePassword()" />
+          </div>
+
+          <div class="security-item">
+            <div>
+              <strong>Active sessions</strong>
+              <p class="text-xs muted">
+                Revoke every refresh token except this browser when you suspect another session.
+              </p>
+            </div>
+            <p-button
+              label="Sign out all other devices"
+              icon="pi pi-sign-out"
+              severity="danger"
+              [outlined]="true"
+              type="button"
+              [loading]="signingOutAll()"
+              (onClick)="confirmSignOutAll()" />
+          </div>
+        </div>
+      </article>
     </div>
   } @else if (loading()) {
     <div class="profile-grid" aria-busy="true" aria-label="Loading profile">
@@ -191,4 +247,220 @@
       </div>
     </div>
   }
+
+  <p-dialog
+    [visible]="editVisible()"
+    (visibleChange)="editVisible.set($event)"
+    header="Edit profile"
+    [modal]="true"
+    [draggable]="false"
+    [resizable]="false"
+    [style]="{ width: 'min(680px, 95vw)' }"
+    [contentStyle]="{ 'max-height': '74vh', 'overflow-y': 'auto' }"
+    appendTo="body"
+    (onHide)="onEditHide()">
+    <form [formGroup]="editForm" (ngSubmit)="saveProfile()" class="edit-profile" novalidate>
+      @if (editError()) {
+        <div class="profile-alert" role="alert">
+          <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+          <span>{{ editError() }}</span>
+        </div>
+      }
+
+      <div class="edit-grid">
+        <div class="form-field">
+          <label for="editPhone">Phone number</label>
+          <input
+            pInputText
+            id="editPhone"
+            type="tel"
+            formControlName="phoneNumber"
+            maxlength="20"
+            autocomplete="tel" />
+          @if (editForm.controls.phoneNumber.touched && editForm.controls.phoneNumber.invalid) {
+            <span class="field-error">Enter a phone number of up to 20 characters.</span>
+          }
+          @if (editServerError('phoneNumber'); as message) {
+            <span class="field-error">{{ message }}</span>
+          }
+        </div>
+
+        <div class="form-field edit-grid__wide">
+          <label for="editAddress">Street address</label>
+          <textarea
+            pTextarea
+            id="editAddress"
+            formControlName="address"
+            rows="2"
+            maxlength="500"
+            placeholder="Building, street, area, Kolkata"></textarea>
+          @if (editServerError('address'); as message) {
+            <span class="field-error">{{ message }}</span>
+          }
+        </div>
+
+        @if (isNgo()) {
+          <div class="form-field">
+            <label for="editAgency">Distributing agency name</label>
+            <input
+              pInputText
+              id="editAgency"
+              type="text"
+              formControlName="distributingAgencyName"
+              maxlength="200" />
+            @if (editServerError('distributingAgencyName'); as message) {
+              <span class="field-error">{{ message }}</span>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="editCapacity">Max serving capacity</label>
+            <p-inputnumber
+              inputId="editCapacity"
+              formControlName="maxServingCapacity"
+              [min]="1"
+              [showButtons]="true"
+              buttonLayout="horizontal"
+              incrementButtonIcon="pi pi-plus"
+              decrementButtonIcon="pi pi-minus" />
+            @if (
+              editForm.controls.maxServingCapacity.touched &&
+              editForm.controls.maxServingCapacity.invalid
+            ) {
+              <span class="field-error">Capacity must be greater than zero.</span>
+            }
+            @if (editServerError('maxServingCapacity'); as message) {
+              <span class="field-error">{{ message }}</span>
+            }
+          </div>
+        }
+
+        <div class="form-field edit-grid__wide">
+          <div class="edit-map__head">
+            <label>Saved location pin</label>
+            <div class="edit-map__actions">
+              <span class="text-xs muted">
+                {{ editForm.controls.latitude.value | number: '1.5-5' }},
+                {{ editForm.controls.longitude.value | number: '1.5-5' }}
+              </span>
+              <p-button
+                label="Use my GPS"
+                icon="pi pi-map-marker"
+                size="small"
+                [outlined]="true"
+                type="button"
+                (onClick)="useEditGps()" />
+            </div>
+          </div>
+          <div
+            #editMapHost
+            class="edit-map__canvas"
+            role="application"
+            aria-label="Profile location map. Tap to place the pin or drag it."></div>
+          <p class="text-xs muted edit-map__hint">
+            Tap the map or drag the pin to update your saved location. Tiles © OpenStreetMap
+            contributors.
+          </p>
+        </div>
+      </div>
+    </form>
+
+    <ng-template pTemplate="footer">
+      <div class="dialog-actions">
+        <p-button
+          label="Cancel"
+          severity="secondary"
+          [text]="true"
+          type="button"
+          (onClick)="editVisible.set(false)" />
+        <p-button
+          label="Save profile"
+          icon="pi pi-check"
+          type="button"
+          [loading]="savingProfile()"
+          (onClick)="saveProfile()" />
+      </div>
+    </ng-template>
+  </p-dialog>
+
+  <p-dialog
+    [visible]="passwordVisible()"
+    (visibleChange)="passwordVisible.set($event)"
+    header="Change password"
+    [modal]="true"
+    [draggable]="false"
+    [resizable]="false"
+    [style]="{ width: 'min(440px, 95vw)' }"
+    appendTo="body">
+    <form [formGroup]="passwordForm" (ngSubmit)="submitPasswordChange()" novalidate>
+      @if (passwordError()) {
+        <div class="profile-alert" role="alert">
+          <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+          <span>{{ passwordError() }}</span>
+        </div>
+      }
+
+      <div class="form-field">
+        <label for="currentPassword">Current password</label>
+        <input
+          pInputText
+          id="currentPassword"
+          type="password"
+          formControlName="currentPassword"
+          autocomplete="current-password" />
+      </div>
+
+      <div class="form-field">
+        <label for="newPassword">New password</label>
+        <input
+          pInputText
+          id="newPassword"
+          type="password"
+          formControlName="newPassword"
+          autocomplete="new-password"
+          placeholder="8+ chars, upper, lower, digit" />
+        @if (passwordForm.controls.newPassword.touched && passwordForm.controls.newPassword.invalid) {
+          <span class="field-error">
+            Use 8+ characters with an uppercase letter, a lowercase letter and a digit.
+          </span>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="confirmNewPassword">Confirm new password</label>
+        <input
+          pInputText
+          id="confirmNewPassword"
+          type="password"
+          formControlName="confirmPassword"
+          autocomplete="new-password" />
+        @if (passwordForm.hasError('passwordMismatch') && passwordForm.controls.confirmPassword.touched) {
+          <span class="field-error">The passwords do not match.</span>
+        }
+      </div>
+
+      <p class="text-xs muted">
+        Your current device stays signed in; every other refresh token is revoked.
+      </p>
+    </form>
+
+    <ng-template pTemplate="footer">
+      <div class="dialog-actions">
+        <p-button
+          label="Cancel"
+          severity="secondary"
+          [text]="true"
+          type="button"
+          (onClick)="passwordVisible.set(false)" />
+        <p-button
+          label="Change password"
+          icon="pi pi-key"
+          type="button"
+          [loading]="savingPassword()"
+          (onClick)="submitPasswordChange()" />
+      </div>
+    </ng-template>
+  </p-dialog>
+
+  <p-confirmDialog />
 </section>

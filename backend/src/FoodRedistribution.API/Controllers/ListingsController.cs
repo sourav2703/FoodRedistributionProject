@@ -73,6 +73,34 @@ public class ListingsController : ControllerBase
         return Ok(listings);
     }
 
+    /// <summary>Full listing details for the dedicated /listings/:id page (all roles).</summary>
+    [HttpGet("{id:guid}")]
+    [ProducesResponseType(typeof(ListingDetailDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<ListingDetailDto>> GetById(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var listing = await _listingService.GetByIdAsync(id, cancellationToken);
+        return Ok(listing);
+    }
+
+    /// <summary>Cancels a completely unclaimed batch and removes it from NGO feeds.</summary>
+    [HttpPost("{id:guid}/cancel")]
+    [Authorize(Roles = "FoodDonor")]
+    [ProducesResponseType(typeof(DonorListingDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<DonorListingDto>> Cancel(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var listing = await _listingService.CancelUnclaimedAsync(
+            CurrentUserId(),
+            id,
+            _currentUser.IpAddress,
+            cancellationToken);
+
+        return Ok(listing);
+    }
+
     private Guid CurrentUserId() =>
         _currentUser.UserId
         ?? throw new UnauthorizedException("The access token does not contain a valid user identifier.")

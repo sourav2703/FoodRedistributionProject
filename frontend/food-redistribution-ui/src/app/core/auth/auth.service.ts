@@ -4,10 +4,15 @@ import { Router } from '@angular/router';
 import { Observable, catchError, of, tap, throwError } from 'rxjs';
 import {
   AuthResponse,
+  ChangePasswordRequest,
   LoginRequest,
   LogoutRequest,
+  OtpDispatchResponse,
   RefreshTokenRequest,
-  UserProfileDto
+  ResetPasswordRequest,
+  UpdateProfileRequest,
+  UserProfileDto,
+  VerifyLoginOtpRequest
 } from '../models/auth.models';
 
 const ACCESS_TOKEN_KEY = 'fr.accessToken';
@@ -100,6 +105,46 @@ export class AuthService {
     return this.http
       .post<UserProfileDto>('/api/auth/resubmit-documents', formData)
       .pipe(tap((profile) => this.updateUser(profile)));
+  }
+
+  /** PUT /api/auth/profile — saves contact, address, coordinates and NGO agency fields. */
+  updateProfile(request: UpdateProfileRequest): Observable<UserProfileDto> {
+    return this.http
+      .put<UserProfileDto>('/api/auth/profile', request)
+      .pipe(tap((profile) => this.updateUser(profile)));
+  }
+
+  /** POST /api/auth/change-password — keeps the supplied refresh token valid. */
+  changePassword(request: ChangePasswordRequest): Observable<void> {
+    return this.http.post<void>('/api/auth/change-password', request);
+  }
+
+  /** POST /api/auth/logout-all — revokes every refresh token for this account. */
+  logoutAll(): Observable<void> {
+    return this.http.post<void>('/api/auth/logout-all', {});
+  }
+
+  /** POST /api/auth/request-login-otp — returns a Development OTP preview when enabled. */
+  requestLoginOtp(email: string): Observable<OtpDispatchResponse> {
+    return this.http.post<OtpDispatchResponse>('/api/auth/request-login-otp', { email });
+  }
+
+  /** POST /api/auth/verify-login-otp — establishes the same session as password login. */
+  verifyLoginOtp(email: string, otpCode: string): Observable<AuthResponse> {
+    const request: VerifyLoginOtpRequest = { email, otpCode };
+    return this.http
+      .post<AuthResponse>('/api/auth/verify-login-otp', request)
+      .pipe(tap((response) => this.applySession(response)));
+  }
+
+  /** POST /api/auth/forgot-password — sends a reset OTP. */
+  forgotPassword(email: string): Observable<OtpDispatchResponse> {
+    return this.http.post<OtpDispatchResponse>('/api/auth/forgot-password', { email });
+  }
+
+  /** POST /api/auth/reset-password — completes the OTP reset flow. */
+  resetPassword(request: ResetPasswordRequest): Observable<void> {
+    return this.http.post<void>('/api/auth/reset-password', request);
   }
 
   /** Replaces the cached profile, e.g. after an admin decision is picked up by fetchMe(). */

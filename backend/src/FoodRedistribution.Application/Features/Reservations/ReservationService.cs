@@ -494,6 +494,35 @@ public class ReservationService
             .ToList();
     }
 
+    /// <summary>
+    /// Single pickup projection for /pickups/:id. The owning NGO (or an admin) may read it,
+    /// including the pickup OTP.
+    /// </summary>
+    public async Task<NgoReservationDto> GetByIdAsync(
+        Guid reservationId,
+        Guid userId,
+        bool isAdmin,
+        CancellationToken cancellationToken = default)
+    {
+        var reservation = await _db.Reservations
+            .AsNoTracking()
+            .Include(r => r.Listing)
+            .ThenInclude(l => l.Donor)
+            .Include(r => r.Ngo)
+            .SingleOrDefaultAsync(r => r.Id == reservationId, cancellationToken)
+            ?? throw new NotFoundException("Reservation", reservationId);
+
+        if (!isAdmin && reservation.NgoId != userId)
+        {
+            throw new ForbiddenAccessException("Only the owning NGO may view this pickup.")
+            {
+                Code = "NOT_RESERVATION_OWNER"
+            };
+        }
+
+        return MapNgoReservation(reservation, reservation.Listing, reservation.Ngo);
+    }
+
     private async Task CompleteListingIfExhaustedAsync(
         FoodListing listing,
         DateTime now,

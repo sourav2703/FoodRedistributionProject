@@ -22,6 +22,7 @@ export interface UserProfileDto {
   fullName: string;
   email: string;
   phoneNumber: string;
+  address: string | null;
   role: UserRole;
   verificationStatus: VerificationStatus;
   isActive: boolean;
@@ -59,6 +60,41 @@ export interface RefreshTokenRequest {
 
 export interface LogoutRequest {
   refreshToken: string;
+}
+
+/** PUT /api/auth/profile — editable contact, map pin and NGO agency details. */
+export interface UpdateProfileRequest {
+  phoneNumber: string;
+  address: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  distributingAgencyName?: string | null;
+  maxServingCapacity?: number | null;
+}
+
+/** POST /api/auth/change-password. The refresh token keeps this device signed in. */
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+  refreshToken?: string | null;
+}
+
+/** Response from request-login-otp / forgot-password. devOtpPreview is Development-only. */
+export interface OtpDispatchResponse {
+  sent: boolean;
+  devOtpPreview: string | null;
+  expiresAtUtc: string;
+}
+
+export interface VerifyLoginOtpRequest {
+  email: string;
+  otpCode: string;
+}
+
+export interface ResetPasswordRequest {
+  email: string;
+  otpCode: string;
+  newPassword: string;
 }
 
 /** Multipart registration payload for POST /api/auth/register. */

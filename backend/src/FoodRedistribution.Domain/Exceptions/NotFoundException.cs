@@ -10,4 +10,6 @@ public class NotFoundException : Exception
         : base($"{entityName} '{key}' was not found.")
     {
     }
+
+    public string? Code { get; init; }
 }

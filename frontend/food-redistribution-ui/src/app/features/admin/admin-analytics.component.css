@@ -10,6 +10,21 @@
   min-width: 0;
 }
 
+/* ------------------------------------------------------------ toolbar */
+
+.analytics-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.analytics-toolbar__hint {
+  margin: 0;
+  min-width: 0;
+}
+
 /* ------------------------------------------------------------ hero card */
 
 .hero-card {
@@ -179,6 +194,12 @@ button.kpi-card:hover {
   overflow-wrap: anywhere;
 }
 
+.kpi-card__sub {
+  font-size: 0.66rem;
+  line-height: 1.3;
+  color: var(--color-muted);
+}
+
 .kpi-card__chevron {
   margin-left: auto;
   font-size: 0.75rem;
@@ -320,7 +341,7 @@ button.kpi-card:hover {
   }
 
   .chart-frame {
-    height: 330px;
+    height: 300px;
   }
 }
 

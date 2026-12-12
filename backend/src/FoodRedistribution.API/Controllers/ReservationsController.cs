@@ -95,6 +95,22 @@ public class ReservationsController : ControllerBase
         return Ok(reservations);
     }
 
+    /// <summary>Single pickup for the dedicated /pickups/:id page (owner NGO or Admin).</summary>
+    [HttpGet("{reservationId:guid}")]
+    [ProducesResponseType(typeof(NgoReservationDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<NgoReservationDto>> GetById(
+        Guid reservationId,
+        CancellationToken cancellationToken)
+    {
+        var reservation = await _reservationService.GetByIdAsync(
+            reservationId,
+            CurrentUserId(),
+            _currentUser.Role == "Admin",
+            cancellationToken);
+
+        return Ok(reservation);
+    }
+
     private Guid CurrentUserId() =>
         _currentUser.UserId
         ?? throw new UnauthorizedException("The access token does not contain a valid user identifier.")

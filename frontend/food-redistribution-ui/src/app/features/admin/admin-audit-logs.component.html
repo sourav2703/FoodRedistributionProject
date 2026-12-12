@@ -18,38 +18,53 @@
     <div class="filter-field">
       <span class="filter-field__label">Action</span>
       <p-select
+        styleClass="audit-filter-select"
+        [style]="{ width: '100%', minWidth: '190px' }"
         [options]="actionOptions"
         optionLabel="label"
         optionValue="value"
         [ngModel]="action()"
         (ngModelChange)="onActionChange($event)"
+        appendTo="body"
         ariaLabel="Filter by audit action" />
     </div>
 
     <div class="filter-field">
       <span class="filter-field__label">Entity type</span>
       <p-select
+        styleClass="audit-filter-select"
+        [style]="{ width: '100%', minWidth: '170px' }"
         [options]="entityOptions"
         optionLabel="label"
         optionValue="value"
         [ngModel]="entityType()"
         (ngModelChange)="onEntityChange($event)"
+        appendTo="body"
         ariaLabel="Filter by entity type" />
     </div>
 
-    <p-button
-      label="Reset"
-      icon="pi pi-filter-slash"
-      severity="secondary"
-      [text]="true"
-      (onClick)="reset()" />
+    <div class="audit-toolbar__actions">
+      <p-button
+        label="Export CSV"
+        icon="pi pi-download"
+        severity="secondary"
+        [outlined]="true"
+        [loading]="exporting()"
+        (onClick)="exportCsv()" />
+      <p-button
+        label="Reset"
+        icon="pi pi-filter-slash"
+        severity="secondary"
+        [text]="true"
+        (onClick)="reset()" />
+    </div>
   </div>
 
   <div class="audit-meta row-between">
     <p class="text-xs muted">
       {{ totalCount() }} entries · newest first · read-only append-only trail
     </p>
-    <span class="text-xs muted" aria-hidden="true">Search debounced 350 ms</span>
+    <span class="text-xs muted" aria-hidden="true">Click any row for activity detail</span>
   </div>
 
   @if (error(); as message) {
@@ -84,14 +99,11 @@
       currentPageReportTemplate="Showing {first} to {last} of {totalRecords} entries"
       [loading]="loading()"
       dataKey="id"
-      [tableStyle]="{ 'min-width': '1020px' }"
+      [tableStyle]="{ 'min-width': '940px' }"
       (onLazyLoad)="onLazyLoad($event)">
       <ng-template pTemplate="header">
         <tr>
-          <th scope="col" class="expander-col">
-            <span class="text-xs muted">JSON</span>
-          </th>
-          <th scope="col">When (local)</th>
+          <th scope="col">When</th>
           <th scope="col">Action</th>
           <th scope="col">Actor</th>
           <th scope="col">Entity</th>
@@ -100,20 +112,12 @@
       </ng-template>
 
       <ng-template pTemplate="body" let-log>
-        <tr>
-          <td class="expander-col">
-            <button
-              pButton
-              type="button"
-              pRowToggler
-              [text]="true"
-              [rounded]="true"
-              size="small"
-              severity="secondary"
-              icon="pi pi-chevron-down"
-              [attr.aria-label]="'Toggle details for audit entry ' + log.id"></button>
-          </td>
-
+        <tr
+          class="audit-row"
+          tabindex="0"
+          [attr.aria-label]="'Open activity detail for ' + actionLabel(log.action)"
+          (click)="openDetail(log)"
+          (keydown.enter)="openDetail(log)">
           <td class="audit-when">
             <span class="audit-when__date">
               {{ log.createdAtUtc | date: 'dd MMM yyyy' }}
@@ -132,63 +136,37 @@
 
           <td>
             <div class="audit-actor">
-              <p-tag
-                [value]="actorLabel(log.actorRole)"
-                [severity]="actorSeverity(log.actorRole)" />
               @if (log.actorUserId) {
-                <span class="audit-actor__id" [attr.title]="log.actorUserId">
-                  {{ shortId(log.actorUserId) }}
-                </span>
+                <strong class="audit-actor__name">{{ actorName(log) }}</strong>
+                @if (log.actorEmail) {
+                  <span class="audit-actor__email text-xs muted">{{ log.actorEmail }}</span>
+                }
+                <p-tag
+                  [value]="actorRoleLabel(log.actorRole)"
+                  [severity]="actorSeverity(log.actorRole)" />
               } @else {
-                <span class="text-xs muted">Automated</span>
-              }
-              @if (log.ipAddress) {
-                <span class="text-xs muted audit-actor__ip" [attr.title]="log.ipAddress">
-                  {{ log.ipAddress }}
-                </span>
+                <span class="text-xs muted">System / automated</span>
               }
             </div>
           </td>
 
           <td>
-            <div class="audit-entity">
-              <p-tag
-                [value]="log.entityType"
-                [severity]="entitySeverity(log.entityType)" />
-              <span class="audit-entity__id" [attr.title]="log.entityId">
-                {{ shortId(log.entityId) }}
-              </span>
-            </div>
+            <p-tag
+              [value]="log.entityType"
+              [severity]="entitySeverity(log.entityType)" />
           </td>
 
           <td>
             <span class="audit-details-preview text-xs muted">
-              {{ detailsPreview(log.detailsJson) }}
+              {{ detailsSummary(log) }}
             </span>
-          </td>
-        </tr>
-      </ng-template>
-
-      <ng-template pTemplate="rowexpansion" let-log>
-        <tr>
-          <td colspan="6">
-            <div class="audit-expansion">
-              <header class="audit-expansion__head">
-                <span class="text-xs muted">
-                  Formatted detailsJson for entry #{{ log.id }} ·
-                  {{ log.entityType }} {{ log.entityId }}
-                </span>
-                <span class="text-xs muted">{{ log.createdAtUtc | date: 'dd MMM yyyy, HH:mm:ss' }}</span>
-              </header>
-              <pre class="audit-json">{{ formatDetails(log.detailsJson) }}</pre>
-            </div>
           </td>
         </tr>
       </ng-template>
 
       <ng-template pTemplate="emptymessage">
         <tr>
-          <td colspan="6">
+          <td colspan="5">
             <div class="audit-empty">
               <i class="pi pi-search" aria-hidden="true"></i>
               <strong>No audit entries match these filters</strong>
@@ -201,4 +179,88 @@
       </ng-template>
     </p-table>
   </div>
+
+  <p-dialog
+    [visible]="detailVisible()"
+    (visibleChange)="detailVisible.set($event)"
+    header="Activity detail"
+    [modal]="true"
+    [draggable]="false"
+    [resizable]="false"
+    [style]="{ width: 'min(680px, 95vw)' }"
+    [contentStyle]="{ 'max-height': '72vh', 'overflow-y': 'auto' }"
+    appendTo="body">
+    @if (selectedLog(); as log) {
+      <article class="activity">
+        <header class="activity__head">
+          <div class="activity__badges">
+            <p-tag
+              [value]="actionLabel(log.action)"
+              [severity]="actionSeverity(log.action)"
+              [icon]="log.action === 'QualityAlert' ? 'pi pi-exclamation-triangle' : ''" />
+            <p-tag
+              [value]="log.entityType"
+              [severity]="entitySeverity(log.entityType)" />
+          </div>
+          <span class="text-xs muted">
+            {{ log.createdAtUtc | date: 'dd MMM yyyy, HH:mm:ss' }}
+          </span>
+        </header>
+
+        <p class="activity__summary">{{ detailsSummary(log) }}</p>
+
+        <dl class="activity-grid">
+          <div>
+            <dt>Actor</dt>
+            <dd>
+              <strong>{{ actorName(log) }}</strong>
+              @if (log.actorEmail) {
+                <span class="text-xs muted activity-grid__sub">{{ log.actorEmail }}</span>
+              }
+              <p-tag
+                [value]="actorRoleLabel(log.actorRole)"
+                [severity]="actorSeverity(log.actorRole)" />
+            </dd>
+          </div>
+          <div>
+            <dt>When</dt>
+            <dd>{{ log.createdAtUtc | date: 'dd MMM yyyy, HH:mm:ss' }}</dd>
+          </div>
+          <div>
+            <dt>Entity reference</dt>
+            <dd class="activity-grid__mono">{{ log.entityId }}</dd>
+          </div>
+          <div>
+            <dt>IP address</dt>
+            <dd class="activity-grid__mono">{{ log.ipAddress || 'Not recorded' }}</dd>
+          </div>
+        </dl>
+
+        <section class="activity__metadata" aria-label="Formatted activity metadata">
+          <h3>Recorded metadata</h3>
+
+          @if (metadata(log).length) {
+            <dl class="activity-metadata">
+              @for (entry of metadata(log); track entry.key) {
+                <div>
+                  <dt>{{ entry.key }}</dt>
+                  <dd>{{ entry.value }}</dd>
+                </div>
+              }
+            </dl>
+          } @else {
+            <p class="text-sm muted">No structured metadata was recorded for this entry.</p>
+          }
+        </section>
+      </article>
+    }
+
+    <ng-template pTemplate="footer">
+      <p-button
+        label="Close"
+        severity="secondary"
+        [text]="true"
+        (onClick)="detailVisible.set(false)" />
+    </ng-template>
+  </p-dialog>
 </section>

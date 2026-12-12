@@ -272,31 +272,4 @@
       </section>
     }
   }
-
-  <app-batch-detail-drawer [(visible)]="detailVisible" [detail]="detailView()">
-    @if (detailTarget(); as reservation) {
-      <p-button
-        label="Copy OTP"
-        icon="pi pi-copy"
-        [outlined]="true"
-        type="button"
-        (onClick)="copyOtp(reservation)" />
-      <p-button
-        label="Get Directions"
-        icon="pi pi-directions"
-        [outlined]="true"
-        type="button"
-        (onClick)="openDirections(reservation)" />
-      @if (reservation.status === 'Reserved') {
-        <p-button
-          label="Cancel Claim"
-          icon="pi pi-times"
-          severity="danger"
-          [outlined]="true"
-          type="button"
-          [loading]="cancellingId() === reservation.id"
-          (onClick)="cancelFromDetail()" />
-      }
-    }
-  </app-batch-detail-drawer>
 </div>

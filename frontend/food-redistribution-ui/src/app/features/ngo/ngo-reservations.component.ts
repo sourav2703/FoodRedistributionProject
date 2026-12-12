@@ -11,15 +11,14 @@ import {
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { problemMessage } from '../../core/http/problem-details.util';
-import { BatchDetail } from '../../core/models/batch-detail.models';
 import { NgoReservationDto } from '../../core/models/listing.models';
 import { ReservationsService } from '../../core/services/reservations.service';
-import { BatchDetailDrawerComponent } from '../../shared/components/batch-detail-drawer/batch-detail-drawer.component';
 import { CountdownTimerComponent } from '../../shared/components/countdown-timer/countdown-timer.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 
@@ -27,7 +26,7 @@ type PickupFilter = 'all' | 'active' | 'completed' | 'cancelled';
 
 /**
  * The NGO's claims: live OTPs, completed rescues and stale/cancelled history, with instant
- * search, status chips and a shared detail drawer.
+ * search, status chips and dedicated /pickups/:id detail pages.
  */
 @Component({
   selector: 'app-ngo-reservations',
@@ -37,7 +36,6 @@ type PickupFilter = 'all' | 'active' | 'completed' | 'cancelled';
     DatePipe,
     ButtonModule,
     InputTextModule,
-    BatchDetailDrawerComponent,
     CountdownTimerComponent,
     StatusBadgeComponent
   ],
@@ -56,12 +54,11 @@ export class NgoReservationsComponent {
   private readonly messages = inject(MessageService);
   private readonly confirmation = inject(ConfirmationService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
 
   protected readonly cancellingId = signal<string | null>(null);
   protected readonly statusFilter = signal<PickupFilter>('all');
   protected readonly searchTerm = signal('');
-  protected readonly detailVisible = signal(false);
-  protected readonly detailTarget = signal<NgoReservationDto | null>(null);
 
   protected readonly active = computed(() =>
     this.reservations().filter((reservation) => reservation.status === 'Reserved')
@@ -114,38 +111,6 @@ export class NgoReservationsComponent {
     return history;
   });
 
-  protected readonly detailView = computed<BatchDetail | null>(() => {
-    const reservation = this.detailTarget();
-
-    if (!reservation) {
-      return null;
-    }
-
-    return {
-      id: reservation.id,
-      title: reservation.listingTitle,
-      description: reservation.listingDescription,
-      foodCategory: reservation.listingFoodCategory,
-      storageCondition: reservation.listingStorageCondition,
-      status: reservation.status,
-      statusKind: 'reservation',
-      expiresAtUtc: reservation.listingExpiresAtUtc,
-      preparedAtUtc: reservation.listingPreparedAtUtc,
-      donorName: reservation.donorName,
-      donorHygieneScore: reservation.donorHygieneScore,
-      hygieneConfirmed: reservation.listingHygieneConfirmed,
-      totalServings: reservation.listingTotalServings,
-      remainingServings: reservation.listingRemainingServings,
-      pickupAddress: reservation.pickupAddress,
-      latitude: reservation.latitude,
-      longitude: reservation.longitude,
-      otpCode: reservation.pickupOtpCode,
-      volunteerName: reservation.assignedVolunteerName,
-      claimedServings: reservation.claimedServings,
-      reservationCount: 1
-    };
-  });
-
   constructor() {
     effect(
       () => {
@@ -170,8 +135,7 @@ export class NgoReservationsComponent {
   }
 
   protected openDetail(reservation: NgoReservationDto): void {
-    this.detailTarget.set(reservation);
-    this.detailVisible.set(true);
+    void this.router.navigate(['/pickups', reservation.id]);
   }
 
   protected copyOtp(reservation: NgoReservationDto): void {
@@ -214,15 +178,6 @@ export class NgoReservationsComponent {
       rejectButtonStyleClass: 'p-button-text',
       accept: () => this.cancel(reservation)
     });
-  }
-
-  protected cancelFromDetail(): void {
-    const reservation = this.detailTarget();
-    this.detailVisible.set(false);
-
-    if (reservation) {
-      this.confirmCancel(reservation);
-    }
   }
 
   protected freshnessLabel(reservation: NgoReservationDto): string {

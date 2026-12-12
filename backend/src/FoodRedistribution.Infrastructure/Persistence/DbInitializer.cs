@@ -216,6 +216,10 @@ public class DbInitializer
         NormalizeDemoHygieneScore(donor1);
         NormalizeDemoHygieneScore(donor2);
 
+        await AddPlaceholderDocumentsAsync(donor1, now, cancellationToken);
+        await AddPlaceholderDocumentsAsync(donor2, now, cancellationToken);
+        await AddPlaceholderDocumentsAsync(ngo1, now, cancellationToken);
+        await AddPlaceholderDocumentsAsync(ngo2, now, cancellationToken);
         await AddPlaceholderDocumentsAsync(pendingDonor1, now, cancellationToken);
         await AddPlaceholderDocumentsAsync(pendingDonor2, now, cancellationToken);
         await AddPlaceholderDocumentsAsync(pendingNgo1, now, cancellationToken);
@@ -609,11 +613,8 @@ public class DbInitializer
         DateTime now,
         CancellationToken cancellationToken)
     {
-        if (user.VerificationStatus is not (VerificationStatus.Pending or VerificationStatus.Rejected))
-        {
-            return;
-        }
-
+        // Approved demo accounts also get their KYC evidence so /profile never reports
+        // "0 uploaded" for donor1/donor2/ngo1/ngo2.
         var alreadyHasDocuments = await _db.VerificationDocuments
             .AnyAsync(document => document.UserId == user.Id, cancellationToken);
         if (alreadyHasDocuments)

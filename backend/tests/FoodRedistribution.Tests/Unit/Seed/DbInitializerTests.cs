@@ -44,7 +44,7 @@ public class DbInitializerTests : IDisposable
         first.Users.Should().Be(11);
         first.Listings.Should().Be(10);
         first.Reservations.Should().Be(7);
-        first.Documents.Should().Be(10);
+        first.Documents.Should().Be(18);
         first.AuditLogs.Should().Be(24);
 
         var donor1 = await db.Users.SingleAsync(u => u.Email == DbInitializer.Donor1Email);
@@ -74,8 +74,8 @@ public class DbInitializerTests : IDisposable
         (await db.Reservations.CountAsync(r => r.Status == ReservationStatus.PickedUp)).Should().Be(3);
 
         var documents = await db.VerificationDocuments.ToListAsync();
-        documents.Should().HaveCount(10);
-        Directory.GetFiles(_storageRoot).Should().HaveCount(10);
+        documents.Should().HaveCount(18);
+        Directory.GetFiles(_storageRoot).Should().HaveCount(18);
 
         foreach (var document in documents)
         {

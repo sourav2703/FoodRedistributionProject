@@ -19,7 +19,6 @@ import { ProgressBarModule } from 'primeng/progressbar';
 import { TabsModule } from 'primeng/tabs';
 import { AuthService } from '../../core/auth/auth.service';
 import { problemMessage } from '../../core/http/problem-details.util';
-import { BatchDetail } from '../../core/models/batch-detail.models';
 import {
   DonorListingDto,
   DonorReservationDto,
@@ -27,7 +26,6 @@ import {
 } from '../../core/models/listing.models';
 import { ListingsService } from '../../core/services/listings.service';
 import { SignalRService } from '../../core/services/signalr.service';
-import { BatchDetailDrawerComponent } from '../../shared/components/batch-detail-drawer/batch-detail-drawer.component';
 import { CountdownTimerComponent } from '../../shared/components/countdown-timer/countdown-timer.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import {
@@ -50,8 +48,8 @@ interface PendingHandover {
 
 /**
  * Donor workspace: route-driven "My Batches" and "Pending Handovers" sections, filter chips,
- * instant search, clickable cards with a shared detail drawer, and the existing split-claim
- * / OTP handover flow unchanged.
+ * instant search, clickable cards that open the dedicated listing page, and the existing
+ * split-claim / OTP handover flow unchanged.
  */
 @Component({
   selector: 'app-donor-dashboard',
@@ -62,7 +60,6 @@ interface PendingHandover {
     InputTextModule,
     ProgressBarModule,
     TabsModule,
-    BatchDetailDrawerComponent,
     CountdownTimerComponent,
     StatusBadgeComponent,
     PostBatchDialogComponent,
@@ -93,8 +90,6 @@ export class DonorDashboardComponent implements OnDestroy {
   protected readonly postDialogVisible = signal(false);
   protected readonly handoverVisible = signal(false);
   protected readonly selectedReservation = signal<DonorReservationDto | null>(null);
-  protected readonly detailVisible = signal(false);
-  protected readonly detailTarget = signal<DonorListingDto | null>(null);
 
   protected readonly activeListings = computed(() =>
     this.listings().filter(
@@ -192,52 +187,6 @@ export class DonorDashboardComponent implements OnDestroy {
   protected readonly hygieneOutOfFive = computed(() => hygieneOutOfFive(this.hygieneScore()));
   protected readonly hygienePercent = computed(() => hygienePercent(this.hygieneScore()));
   protected readonly hygieneTone = computed(() => hygieneTone(this.hygieneScore()));
-
-  protected readonly detailView = computed<BatchDetail | null>(() => {
-    const listing = this.detailTarget();
-
-    if (!listing) {
-      return null;
-    }
-
-    return {
-      id: listing.id,
-      title: listing.title,
-      description: listing.description,
-      foodCategory: listing.foodCategory,
-      storageCondition: listing.storageCondition,
-      status: listing.status,
-      statusKind: 'listing',
-      expiresAtUtc: listing.expiresAtUtc,
-      preparedAtUtc: listing.preparedAtUtc,
-      donorName: this.auth.currentUser()?.fullName ?? 'Your kitchen',
-      donorHygieneScore: this.hygieneScore(),
-      hygieneConfirmed: true,
-      totalServings: listing.totalServings,
-      remainingServings: listing.remainingServings,
-      pickupAddress: listing.pickupAddress,
-      latitude: listing.latitude,
-      longitude: listing.longitude,
-      reservations: listing.reservations.map((reservation) => ({
-        id: reservation.id,
-        label: reservation.ngoName || 'NGO claim',
-        servings: reservation.claimedServings,
-        status: reservation.status,
-        note: `${reservation.assignedVolunteerName}${
-          reservation.distributingAgencyName ? ' · ' + reservation.distributingAgencyName : ''
-        }`
-      })),
-      reservationCount: listing.reservations.length
-    };
-  });
-
-  protected readonly detailReservedReservation = computed<DonorReservationDto | null>(() => {
-    const listing = this.detailTarget();
-
-    return (
-      listing?.reservations.find((reservation) => reservation.status === 'Reserved') ?? null
-    );
-  });
 
   protected readonly connectionState = this.signalR.connectionState;
 
@@ -339,7 +288,6 @@ export class DonorDashboardComponent implements OnDestroy {
         this.listings.set(listings);
         this.loading.set(false);
         this.loadError.set(null);
-        this.syncDetailTarget(listings);
       },
       error: (error: unknown) => {
         this.loading.set(false);
@@ -381,17 +329,7 @@ export class DonorDashboardComponent implements OnDestroy {
   }
 
   protected openDetail(listing: DonorListingDto): void {
-    this.detailTarget.set(listing);
-    this.detailVisible.set(true);
-  }
-
-  protected openHandoverFromDetail(): void {
-    const reservation = this.detailReservedReservation();
-    this.detailVisible.set(false);
-
-    if (reservation) {
-      this.openHandover(reservation);
-    }
+    void this.router.navigate(['/listings', listing.id]);
   }
 
   protected openPostDialog(): void {
@@ -479,16 +417,6 @@ export class DonorDashboardComponent implements OnDestroy {
       default:
         return this.listings().length;
     }
-  }
-
-  private syncDetailTarget(listings: DonorListingDto[]): void {
-    const current = this.detailTarget();
-
-    if (!current) {
-      return;
-    }
-
-    this.detailTarget.set(listings.find((listing) => listing.id === current.id) ?? null);
   }
 
   private scheduleRefresh(): void {

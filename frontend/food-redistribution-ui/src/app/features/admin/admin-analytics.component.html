@@ -1,5 +1,18 @@
 @if (analytics(); as data) {
   <div class="analytics">
+    <div class="analytics-toolbar">
+      <p class="text-xs muted analytics-toolbar__hint">
+        Snapshot of surplus recovery, KYC health and listing lifecycle.
+      </p>
+      <p-button
+        label="Export CSV"
+        icon="pi pi-download"
+        severity="secondary"
+        [outlined]="true"
+        type="button"
+        (onClick)="exportCsv()" />
+    </div>
+
     <article class="hero-card animate__animated animate__fadeInUp" aria-label="Waste mitigation summary">
       <div class="hero-card__body">
         <p class="hero-card__eyebrow">Waste mitigation rate</p>
@@ -87,6 +100,9 @@
         <span class="kpi-card__text">
           <span class="kpi-card__label">Pending KYC approvals</span>
           <strong class="kpi-card__value">{{ data.pendingKycCount | number }}</strong>
+          <span class="kpi-card__sub">
+            {{ data.deactivatedAccountsCount | number }} deactivated account(s)
+          </span>
         </span>
         <i class="pi pi-arrow-right kpi-card__chevron" aria-hidden="true"></i>
       </button>
@@ -156,21 +172,6 @@
         <span class="kpi-card__text">
           <span class="kpi-card__label">Approved NGOs</span>
           <strong class="kpi-card__value">{{ data.approvedNgos | number }}</strong>
-        </span>
-        <i class="pi pi-arrow-right kpi-card__chevron" aria-hidden="true"></i>
-      </button>
-
-      <button
-        type="button"
-        class="kpi-card kpi-card--clickable animate__animated animate__fadeInUp"
-        (click)="goToAccounts(undefined, undefined, false)"
-        aria-label="Open KYC and accounts filtered to deactivated accounts">
-        <span class="kpi-card__icon kpi-card__icon--slate" aria-hidden="true">
-          <i class="pi pi-user-minus"></i>
-        </span>
-        <span class="kpi-card__text">
-          <span class="kpi-card__label">Deactivated accounts</span>
-          <strong class="kpi-card__value">{{ data.deactivatedAccountsCount | number }}</strong>
         </span>
         <i class="pi pi-arrow-right kpi-card__chevron" aria-hidden="true"></i>
       </button>

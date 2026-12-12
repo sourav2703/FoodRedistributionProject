@@ -11,20 +11,19 @@ import {
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MessageService } from 'primeng/api';
+import { Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { SelectModule } from 'primeng/select';
 import { problemMessage } from '../../core/http/problem-details.util';
 import { AdminListingDto } from '../../core/models/admin.models';
-import { BatchDetail } from '../../core/models/batch-detail.models';
 import {
   FOOD_CATEGORY_OPTIONS,
   FoodCategory,
   ListingStatus
 } from '../../core/models/listing.models';
 import { AdminService } from '../../core/services/admin.service';
-import { BatchDetailDrawerComponent } from '../../shared/components/batch-detail-drawer/batch-detail-drawer.component';
 import { CountdownTimerComponent } from '../../shared/components/countdown-timer/countdown-timer.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import { hygieneOutOfFive, hygieneTone } from '../../shared/utils/hygiene.util';
@@ -48,7 +47,7 @@ const STATUS_CHIPS: StatusChip[] = [
 
 const ACTIVE_STATUSES: ListingStatus[] = ['Available', 'PartiallyReserved', 'Reserved'];
 
-/** Admin "All Listings" directory: instant search, status/category filters and detail drawer. */
+/** Admin "All Listings" directory: instant search, status/category filters and detail page links. */
 @Component({
   selector: 'app-admin-listings',
   standalone: true,
@@ -58,7 +57,6 @@ const ACTIVE_STATUSES: ListingStatus[] = ['Available', 'PartiallyReserved', 'Res
     InputTextModule,
     ProgressBarModule,
     SelectModule,
-    BatchDetailDrawerComponent,
     CountdownTimerComponent,
     StatusBadgeComponent
   ],
@@ -71,6 +69,7 @@ export class AdminListingsComponent {
 
   private readonly admin = inject(AdminService);
   private readonly messages = inject(MessageService);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly listings = signal<AdminListingDto[]>([]);
@@ -79,8 +78,6 @@ export class AdminListingsComponent {
   protected readonly searchTerm = signal('');
   protected readonly statusFilter = signal<StatusFilter>('all');
   protected readonly categoryFilter = signal<FoodCategory | 'all'>('all');
-  protected readonly detailVisible = signal(false);
-  protected readonly detailTarget = signal<AdminListingDto | null>(null);
 
   protected readonly statusChips = STATUS_CHIPS;
 
@@ -121,42 +118,6 @@ export class AdminListingsComponent {
         listing.pickupAddress.toLowerCase().includes(term)
       );
     });
-  });
-
-  protected readonly detailView = computed<BatchDetail | null>(() => {
-    const listing = this.detailTarget();
-
-    if (!listing) {
-      return null;
-    }
-
-    return {
-      id: listing.id,
-      title: listing.title,
-      description: listing.description,
-      foodCategory: listing.foodCategory,
-      storageCondition: listing.storageCondition,
-      status: listing.status,
-      statusKind: 'listing',
-      expiresAtUtc: listing.expiresAtUtc,
-      preparedAtUtc: listing.preparedAtUtc,
-      donorName: listing.donorName,
-      donorHygieneScore: listing.donorHygieneScore,
-      hygieneConfirmed: listing.hygieneConfirmed,
-      totalServings: listing.totalServings,
-      remainingServings: listing.remainingServings,
-      pickupAddress: listing.pickupAddress,
-      latitude: listing.latitude,
-      longitude: listing.longitude,
-      reservationCount: listing.reservationCount,
-      reservations: listing.reservations.map((reservation) => ({
-        id: reservation.id,
-        label: reservation.ngoName || 'NGO claim',
-        servings: reservation.claimedServings,
-        status: reservation.status,
-        note: reservation.assignedVolunteerName
-      }))
-    };
   });
 
   private requestId = 0;
@@ -226,8 +187,7 @@ export class AdminListingsComponent {
   }
 
   protected openDetail(listing: AdminListingDto): void {
-    this.detailTarget.set(listing);
-    this.detailVisible.set(true);
+    void this.router.navigate(['/listings', listing.id]);
   }
 
   protected remainingPercent(listing: AdminListingDto): number {

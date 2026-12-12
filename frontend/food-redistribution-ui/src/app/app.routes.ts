@@ -37,6 +37,25 @@ export const routes: Routes = [
       import('./features/profile/profile.component').then((m) => m.ProfileComponent),
     title: 'My profile & KYC · Food Rescue Kolkata'
   },
+  {
+    path: 'listings/:id',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/listings/listing-detail-page.component').then(
+        (m) => m.ListingDetailPageComponent
+      ),
+    title: 'Surplus batch · Food Rescue Kolkata'
+  },
+  {
+    path: 'pickups/:id',
+    canActivate: [authGuard, roleGuard],
+    data: { roles: ['VerifiedNGO'] },
+    loadComponent: () =>
+      import('./features/pickups/pickup-detail-page.component').then(
+        (m) => m.PickupDetailPageComponent
+      ),
+    title: 'Pickup details · Food Rescue Kolkata'
+  },
 
   /* --------------------------------------------------------------- NGO */
   {

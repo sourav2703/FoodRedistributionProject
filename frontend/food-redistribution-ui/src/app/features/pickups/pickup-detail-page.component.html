@@ -1,0 +1,218 @@
+<section class="pickup-page container">
+  <header class="pickup-head">
+    <p-button
+      label="Back"
+      icon="pi pi-arrow-left"
+      severity="secondary"
+      [text]="true"
+      type="button"
+      (onClick)="goBack()" />
+
+    @if (reservation(); as pickup) {
+      <div class="pickup-head__main">
+        <p class="text-xs muted pickup-head__eyebrow">NGO pickup · {{ pickup.donorName }}</p>
+        <h1 class="wrap-anywhere">{{ pickup.listingTitle }}</h1>
+        <div class="pickup-head__badges">
+          <app-status-badge kind="reservation" [value]="pickup.status" />
+          <span class="category-chip">{{ categoryLabel(pickup) }}</span>
+          <span class="volunteer-chip">
+            <i class="pi pi-user" aria-hidden="true"></i>
+            {{ pickup.assignedVolunteerName }}
+          </span>
+        </div>
+      </div>
+
+      @if (pickup.status === 'Reserved') {
+        <app-countdown-timer [expiresAtUtc]="pickup.listingExpiresAtUtc" />
+      }
+    }
+  </header>
+
+  @if (loading()) {
+    <div class="pickup-grid" aria-busy="true" aria-label="Loading pickup details">
+      <div class="surface-card skeleton-card">
+        <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 45%"></span>
+        <span class="skeleton-shimmer skeleton-shimmer--card" style="height: 120px"></span>
+      </div>
+      <div class="surface-card skeleton-card">
+        <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 60%"></span>
+        <span class="skeleton-shimmer skeleton-shimmer--card" style="height: 280px"></span>
+      </div>
+    </div>
+  } @else if (error()) {
+    <div class="empty-state surface-card" role="alert">
+      <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+      <h3>Pickup unavailable</h3>
+      <p class="text-sm muted">{{ error() }}</p>
+      <p-button label="Retry" icon="pi pi-refresh" type="button" (onClick)="load()" />
+    </div>
+  } @else {
+    @if (reservation(); as pickup) {
+    <div class="pickup-grid">
+      <div class="pickup-main">
+        <article class="surface-card pickup-card pickup-card--otp">
+          <header class="pickup-card__head">
+            <h2><i class="pi pi-key" aria-hidden="true"></i> Pickup OTP</h2>
+            <span class="text-xs muted">Share with the donor at handover</span>
+          </header>
+
+          <div class="otp-hero">
+            <strong class="otp-hero__code">{{ pickup.pickupOtpCode }}</strong>
+            <div class="otp-hero__side">
+              <p-button
+                label="Copy OTP"
+                icon="pi pi-copy"
+                type="button"
+                [outlined]="true"
+                (onClick)="copyOtp()" />
+              <span class="text-xs muted">
+                {{ pickup.claimedServings }} servings · {{ pickup.assignedVolunteerName }}
+              </span>
+            </div>
+          </div>
+
+          @if (reservation()?.status === 'Reserved') {
+            <p class="text-xs muted otp-hint">
+              <i class="pi pi-clock" aria-hidden="true"></i>
+              The donor verifies this code and freshness at the pickup point.
+            </p>
+          }
+        </article>
+
+        <article class="surface-card pickup-card">
+          <header class="pickup-card__head">
+            <h2><i class="pi pi-info-circle" aria-hidden="true"></i> Pickup information</h2>
+          </header>
+
+          <dl class="fact-grid">
+            <div>
+              <dt>Donor</dt>
+              <dd>{{ pickup.donorName }}</dd>
+            </div>
+            <div>
+              <dt>Donor phone</dt>
+              <dd>{{ pickup.donorPhoneNumber }}</dd>
+            </div>
+            <div>
+              <dt>Agency</dt>
+              <dd>{{ pickup.distributingAgencyName || '—' }}</dd>
+            </div>
+            <div>
+              <dt>Category</dt>
+              <dd>{{ categoryLabel(pickup) }}</dd>
+            </div>
+            <div>
+              <dt>Storage</dt>
+              <dd>{{ storageLabel(pickup) }}</dd>
+            </div>
+            <div>
+              <dt>Prepared (IST)</dt>
+              <dd>{{ preparedAt(pickup.listingPreparedAtUtc) }}</dd>
+            </div>
+            <div>
+              <dt>Claimed at (IST)</dt>
+              <dd>{{ preparedAt(pickup.claimedAtUtc) }}</dd>
+            </div>
+            <div>
+              <dt>Safe until (IST)</dt>
+              <dd>{{ preparedAt(pickup.listingExpiresAtUtc) }}</dd>
+            </div>
+            <div>
+              <dt>Freshness</dt>
+              <dd>
+                <p-tag [value]="freshness().label" [severity]="freshness().severity" [icon]="freshness().icon" />
+              </dd>
+            </div>
+          </dl>
+
+          <p class="pickup-description">{{ pickup.listingDescription }}</p>
+
+          <div class="batch-split">
+            <div class="batch-split__head">
+              <span class="text-xs muted">
+                {{ pickup.listingRemainingServings }} of {{ pickup.listingTotalServings }} servings
+                still on the batch
+              </span>
+              <span class="text-xs muted">{{ remainingPercent() }}%</span>
+            </div>
+            <p-progressBar
+              [value]="remainingPercent()"
+              [showValue]="false"
+              [style]="{ height: '10px' }" />
+          </div>
+
+          @if (pickup.qualityRemarks) {
+            <div class="quality-note">
+              <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+              <span>{{ pickup.qualityRemarks }}</span>
+            </div>
+          }
+        </article>
+      </div>
+
+      <aside class="pickup-side">
+        <article class="surface-card pickup-card">
+          <header class="pickup-card__head">
+            <h2><i class="pi pi-shield" aria-hidden="true"></i> Donor hygiene</h2>
+            <span [class]="'hygiene-star hygiene-star--' + hygieneTone(pickup.donorHygieneScore)">
+              <i class="pi pi-star-fill" aria-hidden="true"></i>
+              <strong>{{ hygieneFive(pickup.donorHygieneScore) }}</strong>
+              <span class="text-xs muted">/ 5</span>
+            </span>
+          </header>
+          <p class="text-sm muted">
+            Hygiene declaration:
+            <strong>{{ pickup.listingHygieneConfirmed ? 'confirmed by donor' : 'not confirmed' }}</strong>
+          </p>
+        </article>
+
+        <article class="surface-card pickup-card">
+          <header class="pickup-card__head">
+            <h2><i class="pi pi-map-marker" aria-hidden="true"></i> Pickup map</h2>
+            <a [href]="mapsUrl(pickup)" target="_blank" rel="noopener noreferrer">
+              <i class="pi pi-external-link" aria-hidden="true"></i>
+              Google Maps
+            </a>
+          </header>
+
+          <p class="pickup-address text-sm">
+            <i class="pi pi-map-marker" aria-hidden="true"></i>
+            <span class="wrap-anywhere">{{ pickup.pickupAddress }}</span>
+          </p>
+
+          <app-location-mini-map
+            [latitude]="pickup.latitude"
+            [longitude]="pickup.longitude"
+            [height]="320"
+            [label]="'Pickup point for ' + pickup.listingTitle" />
+        </article>
+
+        <article class="surface-card pickup-card">
+          <header class="pickup-card__head">
+            <h2><i class="pi pi-bolt" aria-hidden="true"></i> Actions</h2>
+          </header>
+
+          @if (reservation()?.status === 'Reserved') {
+            <p-button
+              label="Cancel Claim"
+              icon="pi pi-times"
+              severity="danger"
+              [outlined]="true"
+              type="button"
+              styleClass="w-full"
+              [loading]="cancelling()"
+              (onClick)="confirmCancel()" />
+            <p class="text-xs muted action-note">
+              Cancelling before pickup returns these servings to the donor's live batch.
+            </p>
+          } @else {
+            <p class="text-sm muted">This pickup is closed and kept for your rescue history.</p>
+          }
+        </article>
+      </aside>
+    </div>
+    }
+  }
+
+  <p-confirmDialog />
+</section>

@@ -6,32 +6,43 @@ using FoodRedistribution.Domain.Entities;
 using FoodRedistribution.Domain.Enums;
 using FoodRedistribution.Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace FoodRedistribution.Application.Features.Auth;
 
 /// <summary>
-/// Registration, login, rotating refresh tokens, profile lookup and KYC resubmission.
+/// Registration, login (password and email OTP), profile/security management, rotating refresh
+/// tokens, profile lookup and KYC resubmission.
 /// </summary>
 public class AuthService
 {
+    private const string LoginOtpPurpose = "login";
+    private const string PasswordResetOtpPurpose = "password-reset";
+
     private readonly IApplicationDbContext _db;
     private readonly IPasswordHasher _passwordHasher;
     private readonly ITokenService _tokenService;
     private readonly IFileStorageService _fileStorage;
     private readonly IDateTimeProvider _clock;
+    private readonly AuthOtpStore _otpStore;
+    private readonly ILogger<AuthService> _logger;
 
     public AuthService(
         IApplicationDbContext db,
         IPasswordHasher passwordHasher,
         ITokenService tokenService,
         IFileStorageService fileStorage,
-        IDateTimeProvider clock)
+        IDateTimeProvider clock,
+        AuthOtpStore otpStore,
+        ILogger<AuthService> logger)
     {
         _db = db;
         _passwordHasher = passwordHasher;
         _tokenService = tokenService;
         _fileStorage = fileStorage;
         _clock = clock;
+        _otpStore = otpStore;
+        _logger = logger;
     }
 
     public async Task<UserProfileDto> RegisterAsync(
@@ -282,6 +293,415 @@ public class AuthService
             ?? throw new NotFoundException("User", userId);
 
         return UserProfileDto.FromEntity(user);
+    }
+
+    public async Task<UserProfileDto> UpdateProfileAsync(
+        Guid userId,
+        UpdateProfileRequest request,
+        string? ipAddress,
+        CancellationToken cancellationToken = default)
+    {
+        var user = await _db.Users
+            .Include(u => u.VerificationDocuments)
+            .SingleOrDefaultAsync(u => u.Id == userId, cancellationToken)
+            ?? throw new NotFoundException("User", userId);
+
+        var phone = (request.PhoneNumber ?? string.Empty).Trim();
+        if (phone.Length is < 1 or > 20)
+        {
+            throw new DomainException("Enter a phone number of up to 20 characters.")
+            {
+                Code = "INVALID_PHONE_NUMBER"
+            };
+        }
+
+        var address = string.IsNullOrWhiteSpace(request.Address) ? null : request.Address.Trim();
+        if (address is { Length: > 500 })
+        {
+            throw new DomainException("Address must be 500 characters or fewer.")
+            {
+                Code = "INVALID_ADDRESS"
+            };
+        }
+
+        if (request.Latitude.HasValue ^ request.Longitude.HasValue)
+        {
+            throw new DomainException("Latitude and longitude must be supplied together.")
+            {
+                Code = "INVALID_COORDINATES"
+            };
+        }
+
+        if (request.Latitude is < -90 or > 90 || request.Longitude is < -180 or > 180)
+        {
+            throw new DomainException("Coordinates are outside the valid range.")
+            {
+                Code = "INVALID_COORDINATES"
+            };
+        }
+
+        var changedFields = new List<string>();
+        var now = _clock.UtcNow;
+
+        if (!string.Equals(user.PhoneNumber, phone, StringComparison.Ordinal))
+        {
+            user.PhoneNumber = phone;
+            changedFields.Add("phoneNumber");
+        }
+
+        if (!string.Equals(user.Address, address, StringComparison.Ordinal))
+        {
+            user.Address = address;
+            changedFields.Add("address");
+        }
+
+        if (request.Latitude.HasValue && request.Longitude.HasValue)
+        {
+            user.Latitude = request.Latitude.Value;
+            user.Longitude = request.Longitude.Value;
+            changedFields.Add("coordinates");
+        }
+
+        if (user.Role == UserRole.VerifiedNGO)
+        {
+            if (request.DistributingAgencyName is not null)
+            {
+                var agencyName = request.DistributingAgencyName.Trim();
+                if (agencyName.Length is < 1 or > 200)
+                {
+                    throw new DomainException("Distributing agency name must be 1 to 200 characters.")
+                    {
+                        Code = "INVALID_AGENCY_NAME"
+                    };
+                }
+
+                if (!string.Equals(user.DistributingAgencyName, agencyName, StringComparison.Ordinal))
+                {
+                    user.DistributingAgencyName = agencyName;
+                    changedFields.Add("distributingAgencyName");
+                }
+            }
+
+            if (request.MaxServingCapacity.HasValue)
+            {
+                if (request.MaxServingCapacity.Value <= 0)
+                {
+                    throw new DomainException("Maximum serving capacity must be greater than zero.")
+                    {
+                        Code = "INVALID_SERVING_CAPACITY"
+                    };
+                }
+
+                if (user.MaxServingCapacity != request.MaxServingCapacity.Value)
+                {
+                    user.MaxServingCapacity = request.MaxServingCapacity.Value;
+                    changedFields.Add("maxServingCapacity");
+                }
+            }
+        }
+
+        user.UpdatedAtUtc = now;
+
+        _db.AuditLogs.Add(AuditLogFactory.Create(
+            actorUserId: user.Id,
+            actorRole: user.Role.ToString(),
+            action: "ProfileUpdated",
+            entityType: nameof(User),
+            entityId: user.Id,
+            details: new { fields = changedFields },
+            ipAddress: ipAddress,
+            createdAtUtc: now));
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return UserProfileDto.FromEntity(user);
+    }
+
+    /// <summary>
+    /// Verifies the current password, stores a new hash and revokes every other active refresh
+    /// token. The caller's own refresh token (when supplied) remains valid.
+    /// </summary>
+    public async Task ChangePasswordAsync(
+        Guid userId,
+        ChangePasswordRequest request,
+        string? ipAddress,
+        CancellationToken cancellationToken = default)
+    {
+        var user = await _db.Users
+            .SingleOrDefaultAsync(u => u.Id == userId, cancellationToken)
+            ?? throw new NotFoundException("User", userId);
+
+        if (!_passwordHasher.Verify(request.CurrentPassword ?? string.Empty, user.PasswordHash))
+        {
+            throw new DomainException("The current password is incorrect.")
+            {
+                Code = "INVALID_CURRENT_PASSWORD"
+            };
+        }
+
+        EnsurePasswordStrength(request.NewPassword);
+
+        if (_passwordHasher.Verify(request.NewPassword, user.PasswordHash))
+        {
+            throw new DomainException("The new password must be different from the current password.")
+            {
+                Code = "PASSWORD_UNCHANGED"
+            };
+        }
+
+        var now = _clock.UtcNow;
+        user.PasswordHash = _passwordHasher.Hash(request.NewPassword);
+        user.UpdatedAtUtc = now;
+
+        var keepTokenHash = string.IsNullOrWhiteSpace(request.RefreshToken)
+            ? null
+            : _tokenService.HashRefreshToken(request.RefreshToken);
+
+        var activeTokens = await _db.RefreshTokens
+            .Where(t => t.UserId == user.Id && t.RevokedAtUtc == null)
+            .ToListAsync(cancellationToken);
+
+        var revokedCount = 0;
+        foreach (var token in activeTokens)
+        {
+            if (keepTokenHash is not null &&
+                string.Equals(token.TokenHash, keepTokenHash, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            token.RevokedAtUtc = now;
+            token.RevokedByIp = ipAddress;
+            token.UpdatedAtUtc = now;
+            revokedCount++;
+        }
+
+        _db.AuditLogs.Add(AuditLogFactory.Create(
+            actorUserId: user.Id,
+            actorRole: user.Role.ToString(),
+            action: "PasswordChanged",
+            entityType: nameof(User),
+            entityId: user.Id,
+            details: new { revokedSessions = revokedCount },
+            ipAddress: ipAddress,
+            createdAtUtc: now));
+
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task LogoutAllAsync(
+        Guid userId,
+        string? ipAddress,
+        CancellationToken cancellationToken = default)
+    {
+        var user = await _db.Users
+            .SingleOrDefaultAsync(u => u.Id == userId, cancellationToken)
+            ?? throw new NotFoundException("User", userId);
+
+        var now = _clock.UtcNow;
+        var activeTokens = await _db.RefreshTokens
+            .Where(t => t.UserId == user.Id && t.RevokedAtUtc == null)
+            .ToListAsync(cancellationToken);
+
+        foreach (var token in activeTokens)
+        {
+            token.RevokedAtUtc = now;
+            token.RevokedByIp = ipAddress;
+            token.UpdatedAtUtc = now;
+        }
+
+        _db.AuditLogs.Add(AuditLogFactory.Create(
+            actorUserId: user.Id,
+            actorRole: user.Role.ToString(),
+            action: "LoggedOutAllDevices",
+            entityType: nameof(User),
+            entityId: user.Id,
+            details: new { revokedSessions = activeTokens.Count },
+            ipAddress: ipAddress,
+            createdAtUtc: now));
+
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<OtpDispatchResponse> RequestLoginOtpAsync(
+        string email,
+        bool exposeDevOtp,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedEmail = NormalizeEmail(email);
+        var user = await _db.Users
+            .AsNoTracking()
+            .SingleOrDefaultAsync(u => u.Email == normalizedEmail, cancellationToken);
+
+        if (user is null)
+        {
+            throw new NotFoundException("User", normalizedEmail)
+            {
+                Code = "ACCOUNT_NOT_FOUND"
+            };
+        }
+
+        if (!user.IsActive)
+        {
+            throw new ForbiddenAccessException("This account has been deactivated. Contact an administrator.")
+            {
+                Code = "ACCOUNT_INACTIVE"
+            };
+        }
+
+        return IssueOtp(LoginOtpPurpose, normalizedEmail, exposeDevOtp);
+    }
+
+    public async Task<AuthResponse> VerifyLoginOtpAsync(
+        VerifyLoginOtpRequest request,
+        string? ipAddress,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedEmail = NormalizeEmail(request.Email);
+        var user = await _db.Users
+            .Include(u => u.VerificationDocuments)
+            .SingleOrDefaultAsync(u => u.Email == normalizedEmail, cancellationToken);
+
+        if (user is null)
+        {
+            throw new UnauthorizedException("Invalid email or one-time code.")
+            {
+                Code = "INVALID_CREDENTIALS"
+            };
+        }
+
+        VerifyOtpOrThrow(LoginOtpPurpose, normalizedEmail, request.OtpCode);
+
+        if (!user.IsActive)
+        {
+            throw new ForbiddenAccessException("This account has been deactivated. Contact an administrator.")
+            {
+                Code = "ACCOUNT_INACTIVE"
+            };
+        }
+
+        return await IssueTokenPairAsync(user, ipAddress, cancellationToken);
+    }
+
+    public async Task<OtpDispatchResponse> ForgotPasswordAsync(
+        string email,
+        bool exposeDevOtp,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedEmail = NormalizeEmail(email);
+        var user = await _db.Users
+            .AsNoTracking()
+            .SingleOrDefaultAsync(u => u.Email == normalizedEmail, cancellationToken);
+
+        if (user is null)
+        {
+            throw new NotFoundException("User", normalizedEmail)
+            {
+                Code = "ACCOUNT_NOT_FOUND"
+            };
+        }
+
+        if (!user.IsActive)
+        {
+            throw new ForbiddenAccessException("This account has been deactivated. Contact an administrator.")
+            {
+                Code = "ACCOUNT_INACTIVE"
+            };
+        }
+
+        return IssueOtp(PasswordResetOtpPurpose, normalizedEmail, exposeDevOtp);
+    }
+
+    public async Task ResetPasswordAsync(
+        ResetPasswordRequest request,
+        string? ipAddress,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedEmail = NormalizeEmail(request.Email);
+        var user = await _db.Users
+            .SingleOrDefaultAsync(u => u.Email == normalizedEmail, cancellationToken)
+            ?? throw new NotFoundException("User", normalizedEmail)
+            {
+                Code = "ACCOUNT_NOT_FOUND"
+            };
+
+        VerifyOtpOrThrow(PasswordResetOtpPurpose, normalizedEmail, request.OtpCode);
+        EnsurePasswordStrength(request.NewPassword);
+
+        var now = _clock.UtcNow;
+        user.PasswordHash = _passwordHasher.Hash(request.NewPassword);
+        user.UpdatedAtUtc = now;
+
+        await RevokeAllActiveTokensAsync(user.Id, ipAddress, now, cancellationToken);
+
+        _db.AuditLogs.Add(AuditLogFactory.Create(
+            actorUserId: user.Id,
+            actorRole: user.Role.ToString(),
+            action: "PasswordReset",
+            entityType: nameof(User),
+            entityId: user.Id,
+            details: new { sessionsRevoked = true },
+            ipAddress: ipAddress,
+            createdAtUtc: now));
+
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    private OtpDispatchResponse IssueOtp(string purpose, string normalizedEmail, bool exposeDevOtp)
+    {
+        var (code, expiresAtUtc) = _otpStore.Issue(purpose, normalizedEmail);
+
+        // Deliberate local-development logging only; Production would hand this to an email
+        // provider instead of the log sink.
+        _logger.LogWarning(
+            "Development {Purpose} OTP generated for {Email}: {Otp} (expires {ExpiresAtUtc:o})",
+            purpose,
+            normalizedEmail,
+            code,
+            expiresAtUtc);
+
+        return new OtpDispatchResponse(true, exposeDevOtp ? code : null, expiresAtUtc);
+    }
+
+    private void VerifyOtpOrThrow(string purpose, string normalizedEmail, string? code)
+    {
+        var result = _otpStore.Verify(purpose, normalizedEmail, code);
+
+        if (result == OtpVerificationResult.Verified)
+        {
+            return;
+        }
+
+        var (message, errorCode) = result switch
+        {
+            OtpVerificationResult.TooManyAttempts => (
+                "Too many incorrect attempts. Request a new one-time code.",
+                "OTP_ATTEMPTS_EXCEEDED"),
+            OtpVerificationResult.Expired => (
+                "The one-time code has expired or was not requested. Request a new code.",
+                "OTP_EXPIRED"),
+            _ => ("The one-time code is incorrect.", "OTP_INVALID")
+        };
+
+        throw new DomainException(message) { Code = errorCode };
+    }
+
+    private static void EnsurePasswordStrength(string? password)
+    {
+        var value = password ?? string.Empty;
+
+        if (value.Length < 8 ||
+            value.Length > 128 ||
+            !value.Any(char.IsUpper) ||
+            !value.Any(char.IsLower) ||
+            !value.Any(char.IsDigit))
+        {
+            throw new DomainException(
+                "Password must be 8-128 characters and contain an uppercase letter, a lowercase letter and a digit.")
+            {
+                Code = "WEAK_PASSWORD"
+            };
+        }
     }
 
     public async Task<UserProfileDto> ResubmitDocumentsAsync(

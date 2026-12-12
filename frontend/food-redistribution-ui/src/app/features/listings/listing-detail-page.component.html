@@ -1,0 +1,287 @@
+<section class="detail-page container">
+  <header class="detail-head">
+    <p-button
+      label="Back"
+      icon="pi pi-arrow-left"
+      severity="secondary"
+      [text]="true"
+      type="button"
+      (onClick)="goBack()" />
+
+    @if (listing(); as detail) {
+      <div class="detail-head__main">
+        <p class="text-xs muted detail-head__eyebrow">Surplus batch · {{ detail.foodCategory }}</p>
+        <h1 class="wrap-anywhere">{{ detail.title }}</h1>
+        <div class="detail-head__badges">
+          <app-status-badge kind="listing" [value]="detail.status" />
+          <span class="category-chip">{{ categoryLabel(detail) }}</span>
+          <span class="donor-chip">
+            <i class="pi pi-shop" aria-hidden="true"></i>
+            {{ detail.donorName }}
+          </span>
+        </div>
+      </div>
+
+      @if (
+        detail.status === 'Available' ||
+        detail.status === 'PartiallyReserved' ||
+        detail.status === 'Reserved'
+      ) {
+        <app-countdown-timer [expiresAtUtc]="detail.expiresAtUtc" />
+      }
+    }
+  </header>
+
+  @if (loading()) {
+    <div class="detail-grid" aria-busy="true" aria-label="Loading batch details">
+      <div class="surface-card skeleton-card detail-main">
+        <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 45%"></span>
+        <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 90%"></span>
+        <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 70%"></span>
+        <span class="skeleton-shimmer skeleton-shimmer--card"></span>
+      </div>
+      <div class="surface-card skeleton-card detail-side">
+        <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 60%"></span>
+        <span class="skeleton-shimmer skeleton-shimmer--card" style="height: 280px"></span>
+      </div>
+    </div>
+  } @else if (error()) {
+    <div class="empty-state surface-card" role="alert">
+      <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+      <h3>Batch unavailable</h3>
+      <p class="text-sm muted">{{ error() }}</p>
+      <p-button label="Retry" icon="pi pi-refresh" type="button" (onClick)="load()" />
+    </div>
+  } @else {
+    @if (listing(); as detail) {
+    <div class="detail-grid">
+      <div class="detail-main">
+        <article class="surface-card detail-card">
+          <header class="detail-card__head">
+            <h2><i class="pi pi-info-circle" aria-hidden="true"></i> Food details</h2>
+            <p-tag
+              [value]="detail.hygieneConfirmed ? 'Hygiene confirmed' : 'Hygiene not confirmed'"
+              [severity]="detail.hygieneConfirmed ? 'success' : 'warn'"
+              [icon]="detail.hygieneConfirmed ? 'pi pi-shield' : 'pi pi-exclamation-triangle'" />
+          </header>
+
+          <p class="detail-description">{{ detail.description }}</p>
+
+          <dl class="fact-grid">
+            <div>
+              <dt>Category</dt>
+              <dd>{{ categoryLabel(detail) }}</dd>
+            </div>
+            <div>
+              <dt>Storage</dt>
+              <dd>{{ storageLabel(detail.storageCondition) }}</dd>
+            </div>
+            <div>
+              <dt>Prepared (IST)</dt>
+              <dd>{{ preparedAt(detail.preparedAtUtc) }}</dd>
+            </div>
+            <div>
+              <dt>Safe until (IST)</dt>
+              <dd>{{ preparedAt(detail.expiresAtUtc) }}</dd>
+            </div>
+            <div>
+              <dt>Donor</dt>
+              <dd>{{ detail.donorName }}</dd>
+            </div>
+            <div>
+              <dt>Donor phone</dt>
+              <dd>{{ detail.donorPhoneNumber || 'Not shared' }}</dd>
+            </div>
+          </dl>
+        </article>
+
+        <article class="surface-card detail-card">
+          <header class="detail-card__head">
+            <h2><i class="pi pi-chart-pie" aria-hidden="true"></i> Serving split</h2>
+            <span class="text-xs muted">{{ remainingPercent() }}% still available</span>
+          </header>
+
+          <p-progressBar
+            [value]="remainingPercent()"
+            [showValue]="false"
+            [style]="{ height: '11px' }" />
+
+          <div class="serving-facts">
+            <span class="serving-chip"><strong>{{ detail.remainingServings }}</strong> remaining</span>
+            <span class="serving-chip"><strong>{{ detail.totalServings }}</strong> total</span>
+            <span class="serving-chip">
+              <strong>{{ reservedServings() }}</strong> reserved
+            </span>
+            <span class="serving-chip">
+              <strong>{{ detail.reservations.length }}</strong> claim(s)
+            </span>
+          </div>
+
+          @if (isNgo()) {
+            @if (myReservation(); as mine) {
+              <div class="own-claim">
+                <i class="pi pi-check-circle" aria-hidden="true"></i>
+                <div>
+                  <strong>Your NGO holds {{ mine.claimedServings }} servings</strong>
+                  <span class="text-xs muted">
+                    Volunteer {{ mine.assignedVolunteerName }} · pickup OTP is on My Pickups.
+                  </span>
+                </div>
+              </div>
+            }
+          }
+
+          @if (isDonor() || isAdmin()) {
+            <h3 class="reservations-title">Reservations</h3>
+
+            @if (!detail.reservations.length) {
+              <p class="text-sm muted">No NGO claims have been placed on this batch yet.</p>
+            } @else {
+              <ul class="reservation-list">
+                @for (reservation of detail.reservations; track reservation.id) {
+                  <li class="reservation-row">
+                    <div class="reservation-row__identity">
+                      <strong class="wrap-anywhere">
+                        {{ reservation.ngoName || 'NGO claim' }}
+                      </strong>
+                      <span class="text-xs muted wrap-anywhere">
+                        {{ reservation.assignedVolunteerName }}
+                        @if (reservation.distributingAgencyName) {
+                          · {{ reservation.distributingAgencyName }}
+                        }
+                      </span>
+                      <span class="text-xs muted">
+                        Claimed {{ preparedAt(reservation.claimedAtUtc) }}
+                      </span>
+                    </div>
+
+                    <span class="servings-chip">{{ reservation.claimedServings }} servings</span>
+                    <p-tag
+                      [value]="reservation.status"
+                      [severity]="reservationStatusSeverity(reservation.status)" />
+
+                    @if (isDonor() && reservation.status === 'Reserved') {
+                      <p-button
+                        label="Verify OTP"
+                        icon="pi pi-key"
+                        size="small"
+                        type="button"
+                        (onClick)="openHandover(reservation)" />
+                    }
+                  </li>
+                }
+              </ul>
+            }
+          }
+        </article>
+      </div>
+
+      <aside class="detail-side">
+        <article class="surface-card detail-card donor-card">
+          <header class="detail-card__head">
+            <h2><i class="pi pi-shield" aria-hidden="true"></i> Donor hygiene</h2>
+          </header>
+
+          <div
+            class="hygiene-badge"
+            [class.hygiene-badge--good]="hygieneToneClass() === 'good'"
+            [class.hygiene-badge--fair]="hygieneToneClass() === 'fair'"
+            [class.hygiene-badge--poor]="hygieneToneClass() === 'poor'">
+            <span class="hygiene-badge__score">{{ hygieneFive() }} / 5.0</span>
+            <span class="text-xs">{{ hygieneScore() }} / 100 impact score</span>
+            <span class="hygiene-stars" aria-hidden="true">
+              <i class="pi pi-star-fill"></i>
+              <i class="pi pi-star-fill"></i>
+              <i class="pi pi-star-fill"></i>
+              <i class="pi pi-star-fill"></i>
+              <i class="pi pi-star-fill"></i>
+            </span>
+          </div>
+        </article>
+
+        <article class="surface-card detail-card">
+          <header class="detail-card__head">
+            <h2><i class="pi pi-map-marker" aria-hidden="true"></i> Pickup location</h2>
+            <a [href]="mapsUrl(detail)" target="_blank" rel="noopener noreferrer">
+              <i class="pi pi-external-link" aria-hidden="true"></i>
+              Directions
+            </a>
+          </header>
+
+          <p class="detail-address text-sm">
+            <i class="pi pi-map-marker" aria-hidden="true"></i>
+            <span class="wrap-anywhere">{{ detail.pickupAddress }}</span>
+          </p>
+
+          <app-location-mini-map
+            [latitude]="detail.latitude"
+            [longitude]="detail.longitude"
+            [height]="320"
+            [label]="'Pickup point for ' + detail.title" />
+        </article>
+
+        <article class="surface-card detail-card action-card">
+          <header class="detail-card__head">
+            <h2><i class="pi pi-bolt" aria-hidden="true"></i> Actions</h2>
+          </header>
+
+          @if (canClaim()) {
+            <p-button
+              label="Claim Portions"
+              icon="pi pi-plus-circle"
+              type="button"
+              styleClass="w-full"
+              (onClick)="openClaim()" />
+            <p class="text-xs muted action-card__note">
+              Split this batch with other NGOs — your claim is limited by your serving capacity.
+            </p>
+          }
+
+          @if (canCancel()) {
+            <p-button
+              label="Cancel Batch"
+              icon="pi pi-times-circle"
+              severity="danger"
+              [outlined]="true"
+              type="button"
+              styleClass="w-full"
+              [loading]="cancelling()"
+              (onClick)="confirmCancel()" />
+            <p class="text-xs muted action-card__note">
+              Only completely unclaimed batches can be cancelled.
+            </p>
+          }
+
+          @if (isNgo() && myReservation(); as mine) {
+            <p-button
+              label="Open My Pickup"
+              icon="pi pi-key"
+              type="button"
+              styleClass="w-full"
+              (onClick)="openPickup(mine.id)" />
+          }
+
+          @if (!canClaim() && !canCancel() && !myReservation()) {
+            <p class="text-sm muted">
+              No actions are available for this batch in its current state.
+            </p>
+          }
+        </article>
+      </aside>
+    </div>
+    }
+  }
+
+  <app-claim-batch-dialog
+    [(visible)]="claimVisible"
+    [listing]="claimListing()"
+    (claimed)="onClaimed($event)"
+    (conflict)="load()" />
+
+  <app-otp-handover-dialog
+    [(visible)]="handoverVisible"
+    [reservation]="selectedReservation()"
+    (handedOver)="onHandoverCompleted()" />
+
+  <p-confirmDialog />
+</section>

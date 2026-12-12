@@ -14,6 +14,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
 
         services.AddScoped<AuthService>();
+        services.AddSingleton<AuthOtpStore>();
         services.AddScoped<AdminAccountService>();
         services.AddScoped<AdminAnalyticsService>();
         services.AddScoped<AdminListingService>();

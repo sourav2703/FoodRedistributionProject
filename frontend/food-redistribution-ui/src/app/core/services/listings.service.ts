@@ -5,6 +5,7 @@ import {
   CreateListingRequest,
   DonorListingDto,
   FoodCategory,
+  ListingDetailDto,
   LiveFeedSort,
   LiveListingDto
 } from '../models/listing.models';
@@ -29,6 +30,16 @@ export class ListingsService {
   /** GET /api/listings/mine — donor listings with nested, OTP-free reservations. */
   getMine(): Observable<DonorListingDto[]> {
     return this.http.get<DonorListingDto[]>('/api/listings/mine');
+  }
+
+  /** GET /api/listings/{id} — full detail for the dedicated listing page (all roles). */
+  getById(id: string): Observable<ListingDetailDto> {
+    return this.http.get<ListingDetailDto>(`/api/listings/${id}`);
+  }
+
+  /** POST /api/listings/{id}/cancel — donor cancels a completely unclaimed batch. */
+  cancel(id: string): Observable<DonorListingDto> {
+    return this.http.post<DonorListingDto>(`/api/listings/${id}/cancel`, {});
   }
 
   /**

@@ -330,6 +330,165 @@ public class AuthEndpointsTests
         auditExists.Should().BeTrue();
     }
 
+    [Fact]
+    public async Task UpdateProfile_UpdatesContactAddressAndNgoCapacity_WritesAudit()
+    {
+        var ngo = await _factory.CreateUserAsync(
+            UserRole.VerifiedNGO,
+            VerificationStatus.Approved,
+            maxServingCapacity: 50);
+        using var client = await ApiTestHelpers.CreateAuthorizedClientForUserAsync(_factory, ngo.Email);
+
+        var response = await client.PutAsJsonAsync("/api/auth/profile", new
+        {
+            phoneNumber = "9830001234",
+            address = "12 Park Street, Kolkata 700016",
+            latitude = 22.5535,
+            longitude = 88.3520,
+            distributingAgencyName = "Updated Field Agency",
+            maxServingCapacity = 75
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await ApiTestHelpers.ReadJsonAsync(response);
+        ApiTestHelpers.GetString(body, "phoneNumber").Should().Be("9830001234");
+        ApiTestHelpers.GetString(body, "address").Should().Be("12 Park Street, Kolkata 700016");
+        body.GetProperty("latitude").GetDouble().Should().BeApproximately(22.5535, 0.00001);
+        ApiTestHelpers.GetString(body, "distributingAgencyName").Should().Be("Updated Field Agency");
+        body.GetProperty("maxServingCapacity").GetInt32().Should().Be(75);
+
+        var auditExists = await _factory.QueryDbAsync(db =>
+            db.AuditLogs.AnyAsync(a => a.ActorUserId == ngo.Id && a.Action == "ProfileUpdated"));
+        auditExists.Should().BeTrue();
+
+        var invalidCapacity = await client.PutAsJsonAsync("/api/auth/profile", new
+        {
+            phoneNumber = "9830001234",
+            maxServingCapacity = 0
+        });
+        invalidCapacity.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task ChangePassword_RevokesOtherSessionsButKeepsCurrentRefreshToken()
+    {
+        var user = await _factory.CreateUserAsync(UserRole.FoodDonor, VerificationStatus.Approved);
+        using var anonymous = _factory.CreateClient();
+
+        var firstLogin = await ApiTestHelpers.LoginAsync(anonymous, user.Email, ApiFactory.DefaultPassword);
+        var secondLogin = await ApiTestHelpers.LoginAsync(anonymous, user.Email, ApiFactory.DefaultPassword);
+
+        var currentRefresh = ApiTestHelpers.GetString(firstLogin, "refreshToken");
+        using var authorized = ApiTestHelpers.CreateAuthorizedClient(
+            _factory,
+            ApiTestHelpers.GetString(firstLogin, "accessToken"));
+
+        var response = await authorized.PostAsJsonAsync("/api/auth/change-password", new
+        {
+            currentPassword = ApiFactory.DefaultPassword,
+            newPassword = "NewPassword456",
+            refreshToken = currentRefresh
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var tokens = await _factory.QueryDbAsync(db =>
+            db.RefreshTokens.Where(t => t.UserId == user.Id).ToListAsync());
+        tokens.Should().HaveCount(2);
+        tokens.Single(t => t.RevokedAtUtc == null).TokenHash.Should().NotBeNullOrWhiteSpace();
+
+        var oldPasswordLogin = await anonymous.PostAsJsonAsync("/api/auth/login", new
+        {
+            email = user.Email,
+            password = ApiFactory.DefaultPassword
+        });
+        oldPasswordLogin.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        var newPasswordLogin = await anonymous.PostAsJsonAsync("/api/auth/login", new
+        {
+            email = user.Email,
+            password = "NewPassword456"
+        });
+        newPasswordLogin.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var auditExists = await _factory.QueryDbAsync(db =>
+            db.AuditLogs.AnyAsync(a => a.ActorUserId == user.Id && a.Action == "PasswordChanged"));
+        auditExists.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task LoginOtp_RequestAndVerify_ReturnsTokensAndPreventsReplay()
+    {
+        var user = await _factory.CreateUserAsync(UserRole.FoodDonor, VerificationStatus.Approved);
+        using var client = _factory.CreateClient();
+
+        var request = await client.PostAsJsonAsync("/api/auth/request-login-otp", new { email = user.Email });
+        request.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var requested = await ApiTestHelpers.ReadJsonAsync(request);
+        requested.GetProperty("sent").GetBoolean().Should().BeTrue();
+        var otp = ApiTestHelpers.GetString(requested, "devOtpPreview");
+        otp.Should().MatchRegex("^[0-9]{6}$");
+
+        var verify = await client.PostAsJsonAsync("/api/auth/verify-login-otp", new
+        {
+            email = user.Email,
+            otpCode = otp
+        });
+        verify.StatusCode.Should().Be(HttpStatusCode.OK);
+        var session = await ApiTestHelpers.ReadJsonAsync(verify);
+        ApiTestHelpers.GetString(session, "accessToken").Should().NotBeNullOrWhiteSpace();
+        ApiTestHelpers.GetString(session, "refreshToken").Should().NotBeNullOrWhiteSpace();
+        session.GetProperty("user").GetProperty("email").GetString().Should().Be(user.Email);
+
+        var replay = await client.PostAsJsonAsync("/api/auth/verify-login-otp", new
+        {
+            email = user.Email,
+            otpCode = otp
+        });
+        replay.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task ForgotPassword_ResetsWithOtp_AndRevokesExistingSessions()
+    {
+        var user = await _factory.CreateUserAsync(UserRole.FoodDonor, VerificationStatus.Approved);
+        using var client = _factory.CreateClient();
+        var login = await ApiTestHelpers.LoginAsync(client, user.Email, ApiFactory.DefaultPassword);
+        var oldRefresh = ApiTestHelpers.GetString(login, "refreshToken");
+
+        var forgot = await client.PostAsJsonAsync("/api/auth/forgot-password", new { email = user.Email });
+        forgot.StatusCode.Should().Be(HttpStatusCode.OK);
+        var otp = ApiTestHelpers.GetString(
+            await ApiTestHelpers.ReadJsonAsync(forgot),
+            "devOtpPreview");
+
+        var reset = await client.PostAsJsonAsync("/api/auth/reset-password", new
+        {
+            email = user.Email,
+            otpCode = otp,
+            newPassword = "ResetPassword789"
+        });
+        reset.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var refreshAfterReset = await client.PostAsJsonAsync("/api/auth/refresh", new
+        {
+            refreshToken = oldRefresh
+        });
+        refreshAfterReset.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        var loginWithNewPassword = await client.PostAsJsonAsync("/api/auth/login", new
+        {
+            email = user.Email,
+            password = "ResetPassword789"
+        });
+        loginWithNewPassword.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var auditExists = await _factory.QueryDbAsync(db =>
+            db.AuditLogs.AnyAsync(a => a.ActorUserId == user.Id && a.Action == "PasswordReset"));
+        auditExists.Should().BeTrue();
+    }
+
     private static string UniqueEmail(string prefix) =>
         $"{prefix}-{Guid.NewGuid():N}@example.test";
 }

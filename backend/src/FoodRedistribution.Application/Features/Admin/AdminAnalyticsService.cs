@@ -3,6 +3,7 @@ using FoodRedistribution.Application.Common.Models;
 using FoodRedistribution.Application.DTOs.Admin;
 using FoodRedistribution.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 namespace FoodRedistribution.Application.Features.Admin;
 
@@ -156,28 +157,154 @@ public class AdminAnalyticsService
                 || a.EntityType.ToLower().Contains(term)
                 || a.EntityId.ToLower().Contains(term)
                 || (a.ActorRole != null && a.ActorRole.ToLower().Contains(term))
-                || (a.DetailsJson != null && a.DetailsJson.ToLower().Contains(term)));
+                || (a.DetailsJson != null && a.DetailsJson.ToLower().Contains(term))
+                || (a.ActorUserId != null && _db.Users.Any(u =>
+                    u.Id == a.ActorUserId &&
+                    (u.FullName.ToLower().Contains(term) || u.Email.ToLower().Contains(term)))));
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
 
-        var items = await query
+        var rows = await query
             .OrderByDescending(a => a.CreatedAtUtc)
             .ThenByDescending(a => a.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(a => new AuditLogDto(
-                a.Id,
-                a.ActorUserId,
-                a.ActorRole,
-                a.Action,
-                a.EntityType,
-                a.EntityId,
-                a.DetailsJson,
-                a.IpAddress,
-                a.CreatedAtUtc))
             .ToListAsync(cancellationToken);
 
+        var actorIds = rows
+            .Where(a => a.ActorUserId.HasValue)
+            .Select(a => a.ActorUserId!.Value)
+            .Distinct()
+            .ToList();
+
+        var actors = actorIds.Count == 0
+            ? new Dictionary<Guid, (string Name, string Email)>()
+            : await _db.Users
+                .AsNoTracking()
+                .Where(u => actorIds.Contains(u.Id))
+                .Select(u => new { u.Id, u.FullName, u.Email })
+                .ToDictionaryAsync(
+                    u => u.Id,
+                    u => (u.FullName, u.Email),
+                    cancellationToken);
+
+        var items = rows
+            .Select(a =>
+            {
+                (string Name, string Email)? actor = a.ActorUserId.HasValue &&
+                                                     actors.TryGetValue(a.ActorUserId.Value, out var found)
+                    ? found
+                    : null;
+
+                return new AuditLogDto(
+                    a.Id,
+                    a.ActorUserId,
+                    a.ActorRole,
+                    actor?.Name,
+                    actor?.Email,
+                    a.Action,
+                    a.EntityType,
+                    a.EntityId,
+                    a.DetailsJson,
+                    BuildSummary(a.Action, a.EntityType, a.DetailsJson),
+                    a.IpAddress,
+                    a.CreatedAtUtc);
+            })
+            .ToList();
+
         return new PagedResult<AuditLogDto>(items, totalCount, page, pageSize);
+    }
+
+    /// <summary>
+    /// Converts action + detailsJson into a sentence for the UI. IDs are deliberately omitted
+    /// so the audit table never shows raw GUIDs.
+    /// </summary>
+    private static string? BuildSummary(string action, string entityType, string? detailsJson)
+    {
+        using var document = TryParse(detailsJson);
+        var root = document?.RootElement;
+
+        string? Text(string property) =>
+            root is { ValueKind: JsonValueKind.Object } &&
+            root.Value.TryGetProperty(property, out var value)
+                ? value.ValueKind switch
+                {
+                    JsonValueKind.String => value.GetString(),
+                    JsonValueKind.Number => value.GetRawText(),
+                    JsonValueKind.True => "true",
+                    JsonValueKind.False => "false",
+                    _ => null
+                }
+                : null;
+
+        static string RoleLabel(string? role) => role switch
+        {
+            "FoodDonor" => "food donor",
+            "VerifiedNGO" => "NGO",
+            "Admin" => "administrator",
+            _ => role ?? "account"
+        };
+
+        return action switch
+        {
+            "UserRegistered" => $"Registered as a {RoleLabel(Text("role"))}.",
+            "UserApproved" => $"Approved the {RoleLabel(Text("role"))} account after KYC review.",
+            "UserRejected" => $"Rejected the account: {Text("reason") ?? "no reason recorded"}.",
+            "UserActivated" => "Reactivated the account.",
+            "UserDeactivated" => "Deactivated the account and revoked its sessions.",
+            "KycResubmitted" =>
+                $"Resubmitted {Text("replacementDocumentCount") ?? "new"} KYC document(s) for review.",
+            "ListingCreated" =>
+                $"Posted a surplus batch with {Text("totalServings") ?? "?"} servings" +
+                (Text("foodCategory") is { } category ? $" ({category})." : "."),
+            "ListingCancelled" =>
+                $"Cancelled the unclaimed batch “{Text("title") ?? "untitled"}”.",
+            "ListingExpired" =>
+                $"Batch expired automatically; {Text("cancelledReservations") ?? "0"} claim(s) cancelled.",
+            "ReservationClaimed" or "ReservationCreated" =>
+                $"Claimed {Text("claimedServings") ?? "?"} servings; " +
+                $"{Text("remainingServings") ?? "?"} remain on the batch.",
+            "ReservationCancelled" =>
+                $"Cancelled a claim and restored {Text("restoredServings") ?? "0"} servings.",
+            "ReservationPickedUp" =>
+                $"Verified a handover of {Text("claimedServings") ?? "?"} fresh servings.",
+            "QualityAlert" or "StaleFoodRejected" =>
+                $"Logged a stale-food quality alert: {Text("qualityRemarks") ?? "no remarks"} " +
+                $"(hygiene {Text("hygieneScore") ?? "updated"}).",
+            "ProfileUpdated" => "Updated profile contact, address or agency details.",
+            "PasswordChanged" =>
+                $"Changed the password and revoked {Text("revokedSessions") ?? "other"} session(s).",
+            "PasswordReset" => "Reset the password via email OTP and revoked all sessions.",
+            "LoggedOutAllDevices" =>
+                $"Signed out all devices ({Text("revokedSessions") ?? "all"} session(s) revoked).",
+            _ => HumanizeAction(action, entityType)
+        };
+    }
+
+    private static JsonDocument? TryParse(string? detailsJson)
+    {
+        if (string.IsNullOrWhiteSpace(detailsJson))
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonDocument.Parse(detailsJson);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string HumanizeAction(string action, string entityType)
+    {
+        var label = System.Text.RegularExpressions.Regex
+            .Replace(action, "(?<!^)([A-Z])", " $1")
+            .ToLowerInvariant();
+
+        return $"{char.ToUpperInvariant(label[0])}{label[1..]} ({entityType}).";
     }
 }

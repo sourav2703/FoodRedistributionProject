@@ -64,10 +64,13 @@ export interface AuditLogItemDto {
   id: number;
   actorUserId: string | null;
   actorRole: string | null;
+  actorName: string | null;
+  actorEmail: string | null;
   action: string;
   entityType: string;
   entityId: string;
   detailsJson: string | null;
+  summary: string | null;
   ipAddress: string | null;
   createdAtUtc: string;
 }

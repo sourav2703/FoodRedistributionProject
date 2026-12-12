@@ -41,4 +41,9 @@ export class ReservationsService {
   getMyReservations(): Observable<NgoReservationDto[]> {
     return this.http.get<NgoReservationDto[]>('/api/reservations/mine');
   }
+
+  /** GET /api/reservations/{id} — single pickup for the dedicated /pickups/:id page. */
+  getById(reservationId: string): Observable<NgoReservationDto> {
+    return this.http.get<NgoReservationDto>(`/api/reservations/${reservationId}`);
+  }
 }

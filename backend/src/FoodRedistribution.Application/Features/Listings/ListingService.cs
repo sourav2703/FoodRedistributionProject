@@ -151,6 +151,115 @@ public class ListingService
         return listings.Select(MapDonorListing).ToList();
     }
 
+    /// <summary>Full listing projection for the shared /listings/:id detail page.</summary>
+    public async Task<ListingDetailDto> GetByIdAsync(
+        Guid listingId,
+        CancellationToken cancellationToken = default)
+    {
+        var listing = await _db.FoodListings
+            .AsNoTracking()
+            .Include(l => l.Donor)
+            .Include(l => l.Reservations)
+            .ThenInclude(r => r.Ngo)
+            .SingleOrDefaultAsync(l => l.Id == listingId, cancellationToken)
+            ?? throw new NotFoundException("FoodListing", listingId);
+
+        return new ListingDetailDto(
+            listing.Id,
+            listing.Title,
+            listing.Description,
+            listing.FoodCategory,
+            listing.TotalServings,
+            listing.RemainingServings,
+            listing.StorageCondition,
+            listing.HygieneConfirmed,
+            listing.PreparedAtUtc,
+            listing.ExpiresAtUtc,
+            listing.PickupAddress,
+            listing.Latitude,
+            listing.Longitude,
+            listing.Status,
+            listing.CreatedAtUtc,
+            listing.DonorId,
+            listing.Donor.FullName,
+            listing.Donor.PhoneNumber,
+            listing.Donor.HygieneScore,
+            listing.Reservations
+                .OrderByDescending(r => r.ClaimedAtUtc)
+                .Select(MapDonorReservation)
+                .ToList());
+    }
+
+    /// <summary>
+    /// Donor cancellation that is only permitted while the batch is completely unclaimed
+    /// (status Available and every serving still remaining). The row is finalised as Expired and
+    /// a ListingExpired event removes it from the NGO live feed.
+    /// </summary>
+    public async Task<DonorListingDto> CancelUnclaimedAsync(
+        Guid donorId,
+        Guid listingId,
+        string? ipAddress,
+        CancellationToken cancellationToken = default)
+    {
+        var donor = await RequireApprovedActiveAsync(donorId, UserRole.FoodDonor, cancellationToken);
+
+        var listing = await _db.FoodListings
+            .Include(l => l.Reservations)
+            .ThenInclude(r => r.Ngo)
+            .SingleOrDefaultAsync(l => l.Id == listingId, cancellationToken)
+            ?? throw new NotFoundException("FoodListing", listingId);
+
+        if (listing.DonorId != donor.Id)
+        {
+            throw new ForbiddenAccessException("Only the owning donor may cancel this batch.")
+            {
+                Code = "NOT_LISTING_OWNER"
+            };
+        }
+
+        var hasActiveReservation = listing.Reservations
+            .Any(r => r.Status == ReservationStatus.Reserved);
+
+        if (listing.Status != ListingStatus.Available ||
+            listing.RemainingServings != listing.TotalServings ||
+            hasActiveReservation)
+        {
+            throw new ConflictException(
+                "Only an unclaimed batch (Available with all servings remaining) can be cancelled.")
+            {
+                Code = "LISTING_NOT_CANCELLABLE"
+            };
+        }
+
+        var now = _clock.UtcNow;
+        listing.Status = ListingStatus.Expired;
+        listing.UpdatedAtUtc = now;
+
+        _db.AuditLogs.Add(AuditLogFactory.Create(
+            actorUserId: donor.Id,
+            actorRole: donor.Role.ToString(),
+            action: "ListingCancelled",
+            entityType: nameof(FoodListing),
+            entityId: listing.Id,
+            details: new
+            {
+                title = listing.Title,
+                totalServings = listing.TotalServings,
+                reason = "cancelledByDonorBeforeAnyClaim"
+            },
+            ipAddress: ipAddress,
+            createdAtUtc: now));
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _notifier.NotifyListingExpired(
+            new ListingExpiredEvent(listing.Id, now),
+            listing.DonorId,
+            cancellationToken);
+
+        return MapDonorListing(listing);
+    }
+
     internal static async Task<User> RequireApprovedActiveAsync(
         IApplicationDbContext db,
         Guid userId,

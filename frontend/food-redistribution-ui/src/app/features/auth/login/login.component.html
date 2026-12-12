@@ -28,6 +28,27 @@
         </div>
       </ng-template>
 
+      <div class="mode-switch" role="group" aria-label="Choose sign-in method">
+        <button
+          type="button"
+          class="mode-switch__option"
+          [class.mode-switch__option--active]="mode() === 'password'"
+          [attr.aria-pressed]="mode() === 'password'"
+          (click)="setMode('password')">
+          <i class="pi pi-lock" aria-hidden="true"></i>
+          Password
+        </button>
+        <button
+          type="button"
+          class="mode-switch__option"
+          [class.mode-switch__option--active]="mode() === 'otp'"
+          [attr.aria-pressed]="mode() === 'otp'"
+          (click)="setMode('otp')">
+          <i class="pi pi-envelope" aria-hidden="true"></i>
+          Email OTP
+        </button>
+      </div>
+
       <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
         @if (errorMessage()) {
           <div class="auth-error" role="alert">
@@ -46,6 +67,7 @@
             autocomplete="email"
             inputmode="email"
             placeholder="you@kitchen.com"
+            [readonly]="mode() === 'otp' && otpRequested()"
             [attr.aria-invalid]="form.controls.email.invalid && form.controls.email.touched"
             [attr.aria-describedby]="form.controls.email.touched && form.controls.email.invalid ? 'email-error' : null" />
           @if (form.controls.email.touched && form.controls.email.invalid) {
@@ -59,40 +81,92 @@
           }
         </div>
 
-        <div class="form-field">
-          <label for="password">Password</label>
-          <div class="password-wrap">
+        @if (mode() === 'password') {
+          <div class="form-field">
+            <div class="field-label-row">
+              <label for="password">Password</label>
+              <button type="button" class="link-button" (click)="openForgotPassword()">
+                Forgot password?
+              </button>
+            </div>
+            <div class="password-wrap">
+              <input
+                pInputText
+                id="password"
+                class="w-full password-input"
+                [type]="showPassword() ? 'text' : 'password'"
+                formControlName="password"
+                autocomplete="current-password"
+                placeholder="Your password"
+                [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid" />
+              <button
+                type="button"
+                class="password-toggle"
+                [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+                [attr.aria-pressed]="showPassword()"
+                (click)="togglePasswordVisibility()">
+                <i [class]="showPassword() ? 'pi pi-eye-slash' : 'pi pi-eye'" aria-hidden="true"></i>
+              </button>
+            </div>
+            @if (form.controls.password.touched && form.controls.password.invalid) {
+              <span class="field-error">Password is required.</span>
+            }
+          </div>
+        } @else if (otpRequested()) {
+          <div class="form-field">
+            <label for="loginOtp">Six-digit email code</label>
             <input
               pInputText
-              id="password"
-              class="w-full password-input"
-              [type]="showPassword() ? 'text' : 'password'"
-              formControlName="password"
-              autocomplete="current-password"
-              placeholder="Your password"
-              [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid" />
-            <button
-              type="button"
-              class="password-toggle"
-              [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
-              [attr.aria-pressed]="showPassword()"
-              (click)="togglePasswordVisibility()">
-              <i [class]="showPassword() ? 'pi pi-eye-slash' : 'pi pi-eye'" aria-hidden="true"></i>
+              id="loginOtp"
+              class="otp-input"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              maxlength="6"
+              placeholder="000000"
+              [value]="form.controls.otpCode.value"
+              (input)="onOtpInput($event)" />
+            @if (form.controls.otpCode.touched && form.controls.otpCode.invalid) {
+              <span class="field-error">Enter the six-digit code.</span>
+            }
+          </div>
+
+          @if (loginDevOtp(); as devOtp) {
+            <button type="button" class="dev-otp-chip" (click)="useLoginDevOtp()">
+              <i class="pi pi-sparkles" aria-hidden="true"></i>
+              Dev mode OTP <strong>{{ devOtp }}</strong> — tap to fill
+            </button>
+          }
+
+          <div class="otp-actions">
+            <button type="button" class="link-button" (click)="requestLoginOtp()">
+              Resend code
+            </button>
+            <button type="button" class="link-button" (click)="resetOtpRequest()">
+              Use a different email
             </button>
           </div>
-          @if (form.controls.password.touched && form.controls.password.invalid) {
-            <span class="field-error">Password is required.</span>
-          }
-        </div>
+        } @else {
+          <p class="otp-intro text-sm muted">
+            We will email a six-digit, single-use code that stays valid for five minutes. No SMS
+            or password needed.
+          </p>
+        }
 
         <button
           pButton
           type="submit"
           class="w-full auth-submit"
-          icon="pi pi-sign-in"
-          label="Sign in"
-          [loading]="submitting()"
-          [disabled]="submitting()"></button>
+          [icon]="mode() === 'otp' && !otpRequested() ? 'pi pi-send' : 'pi pi-sign-in'"
+          [label]="
+            mode() === 'otp' && !otpRequested()
+              ? 'Send one-time code'
+              : mode() === 'otp'
+                ? 'Verify & sign in'
+                : 'Sign in'
+          "
+          [loading]="submitting() || otpSending()"
+          [disabled]="submitting() || otpSending()"></button>
       </form>
 
       <p class="auth-switch text-sm text-center">
@@ -132,4 +206,130 @@
       </div>
     </p-card>
   </div>
+
+  <p-dialog
+    [visible]="forgotVisible()"
+    (visibleChange)="forgotVisible.set($event)"
+    header="Reset your password"
+    [modal]="true"
+    [draggable]="false"
+    [resizable]="false"
+    [style]="{ width: 'min(460px, 95vw)' }"
+    appendTo="body">
+    <form [formGroup]="forgotForm" (ngSubmit)="$event.preventDefault()" novalidate>
+      @if (forgotError()) {
+        <div class="auth-error" role="alert">
+          <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+          <span>{{ forgotError() }}</span>
+        </div>
+      }
+
+      @if (forgotStep() === 1) {
+        <p class="text-sm muted">
+          Enter your account email. We will send a six-digit reset code valid for five minutes.
+        </p>
+
+        <div class="form-field">
+          <label for="forgotEmail">Email address</label>
+          <input
+            pInputText
+            id="forgotEmail"
+            type="email"
+            formControlName="email"
+            autocomplete="email"
+            placeholder="you@kitchen.com" />
+          @if (forgotForm.controls.email.touched && forgotForm.controls.email.invalid) {
+            <span class="field-error">Enter a valid email address.</span>
+          }
+        </div>
+      } @else {
+        <p class="text-sm muted">
+          Enter the reset code sent to <strong>{{ forgotForm.controls.email.value }}</strong> and
+          choose a new password.
+        </p>
+
+        <div class="form-field">
+          <label for="resetOtp">Reset code</label>
+          <input
+            pInputText
+            id="resetOtp"
+            class="otp-input"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="6"
+            formControlName="otpCode"
+            placeholder="000000" />
+        </div>
+
+        @if (forgotDevOtp(); as devOtp) {
+          <button type="button" class="dev-otp-chip" (click)="useResetDevOtp()">
+            <i class="pi pi-sparkles" aria-hidden="true"></i>
+            Dev mode OTP <strong>{{ devOtp }}</strong> — tap to fill
+          </button>
+        }
+
+        <div class="form-field">
+          <label for="newPassword">New password</label>
+          <input
+            pInputText
+            id="newPassword"
+            type="password"
+            formControlName="newPassword"
+            autocomplete="new-password"
+            placeholder="At least 8 characters" />
+          @if (forgotForm.controls.newPassword.touched && forgotForm.controls.newPassword.invalid) {
+            <span class="field-error">
+              Use 8+ characters with an uppercase letter, a lowercase letter and a digit.
+            </span>
+          }
+        </div>
+
+        <div class="form-field">
+          <label for="confirmPassword">Confirm new password</label>
+          <input
+            pInputText
+            id="confirmPassword"
+            type="password"
+            formControlName="confirmPassword"
+            autocomplete="new-password"
+            placeholder="Repeat the new password" />
+          @if (forgotForm.hasError('passwordMismatch') && forgotForm.controls.confirmPassword.touched) {
+            <span class="field-error">The passwords do not match.</span>
+          }
+        </div>
+      }
+    </form>
+
+    <ng-template pTemplate="footer">
+      <div class="dialog-actions">
+        @if (forgotStep() === 2) {
+          <button type="button" class="link-button" (click)="backToEmailStep()">
+            Back
+          </button>
+        }
+        <p-button
+          label="Cancel"
+          severity="secondary"
+          [text]="true"
+          type="button"
+          (onClick)="forgotVisible.set(false)" />
+        @if (forgotStep() === 1) {
+          <p-button
+            label="Send reset code"
+            icon="pi pi-send"
+            type="button"
+            [loading]="forgotSubmitting()"
+            (onClick)="requestResetOtp()" />
+        } @else {
+          <p-button
+            label="Reset password"
+            icon="pi pi-check"
+            type="button"
+            [loading]="forgotSubmitting()"
+            (onClick)="submitReset()" />
+        }
+      </div>
+    </ng-template>
+  </p-dialog>
 </section>
