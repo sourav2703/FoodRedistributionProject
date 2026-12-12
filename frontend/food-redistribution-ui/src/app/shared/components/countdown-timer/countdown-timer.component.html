@@ -1,0 +1,13 @@
+<span
+  class="countdown-timer"
+  [class.countdown-timer--safe]="urgency() === 'safe'"
+  [class.countdown-timer--warning]="urgency() === 'warning'"
+  [class.countdown-timer--critical]="urgency() === 'critical'"
+  [class.countdown-timer--expired]="urgency() === 'expired'"
+  [class.urgency-glow]="urgency() === 'critical'"
+  role="timer"
+  [attr.aria-label]="'Time remaining: ' + label()"
+>
+  <i [class]="icon()" aria-hidden="true"></i>
+  <span class="countdown-timer__value">{{ label() }}</span>
+</span>

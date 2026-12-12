@@ -1,0 +1,146 @@
+<p-dialog
+  [(visible)]="visible"
+  header="Verify OTP & handover"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: 'min(560px, 95vw)' }"
+  [contentStyle]="{ 'max-height': '72vh', 'overflow-y': 'auto' }"
+  appendTo="body"
+  (onShow)="onShow()"
+>
+  @if (reservation(); as claim) {
+    <div class="handover-summary">
+      <div class="handover-summary__row">
+        <span class="text-xs muted">NGO</span>
+        <strong>{{ claim.ngoName }}</strong>
+      </div>
+      <div class="handover-summary__row">
+        <span class="text-xs muted">Agency</span>
+        <span>{{ claim.distributingAgencyName ?? 'Not provided' }}</span>
+      </div>
+      <div class="handover-summary__row">
+        <span class="text-xs muted">Volunteer</span>
+        <span><i class="pi pi-user" aria-hidden="true"></i> {{ claim.assignedVolunteerName }}</span>
+      </div>
+      <div class="handover-summary__row">
+        <span class="text-xs muted">Claimed</span>
+        <span class="handover-summary__servings">{{ claim.claimedServings }} servings</span>
+      </div>
+    </div>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="submit()" class="handover-form" novalidate>
+    @if (formError()) {
+      <div class="form-banner" role="alert">
+        <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+        <span>{{ formError() }}</span>
+      </div>
+    }
+
+    <div class="form-field">
+      <label for="handoverOtp">Pickup OTP</label>
+      <div class="otp-field" [class.shake-error]="shake()">
+        <input
+          id="handoverOtp"
+          pInputText
+          type="text"
+          class="otp-input"
+          formControlName="otp"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          maxlength="6"
+          placeholder="000000"
+          aria-describedby="handoverOtpHint"
+          (input)="onOtpInput($event)"
+        />
+      </div>
+      <span id="handoverOtpHint" class="field-hint">
+        Ask the volunteer for the six-digit code shown in their NGO app.
+      </span>
+      @if (otpError()) {
+        <small class="field-error">{{ otpError() }}</small>
+      }
+    </div>
+
+    <fieldset class="freshness-fieldset">
+      <legend class="field-label">Freshness inspection</legend>
+
+      <div class="freshness-grid" role="radiogroup" aria-label="Freshness inspection result">
+        <button
+          type="button"
+          class="freshness-card freshness-card--fresh"
+          [class.freshness-card--selected]="freshnessVerified() === true"
+          role="radio"
+          [attr.aria-checked]="freshnessVerified() === true"
+          (click)="selectFreshness(true)"
+        >
+          <i class="pi pi-check-circle" aria-hidden="true"></i>
+          <strong>Fresh &amp; safe</strong>
+          <span class="text-xs muted">Accept the food (freshnessVerified = true)</span>
+        </button>
+
+        <button
+          type="button"
+          class="freshness-card freshness-card--stale"
+          [class.freshness-card--selected]="freshnessVerified() === false"
+          role="radio"
+          [attr.aria-checked]="freshnessVerified() === false"
+          (click)="selectFreshness(false)"
+        >
+          <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+          <strong>Stale / spoiled — reject</strong>
+          <span class="text-xs muted">Reject the food (freshnessVerified = false)</span>
+        </button>
+      </div>
+    </fieldset>
+
+    @if (freshnessVerified() === false) {
+      <div class="stale-warning" role="alert">
+        <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+        <div>
+          <strong>Rejecting stale food logs a Quality Alert</strong>
+          <p>
+            This reduces your donor hygiene score, is visible to administrators, and quality
+            remarks below are mandatory.
+          </p>
+        </div>
+      </div>
+    }
+
+    <div class="form-field">
+      <label for="qualityRemarks">
+        Quality remarks
+        <span class="text-xs muted">{{ freshnessVerified() === false ? '(required)' : '(optional)' }}</span>
+      </label>
+      <textarea
+        id="qualityRemarks"
+        pTextarea
+        formControlName="qualityRemarks"
+        rows="3"
+        maxlength="1000"
+        placeholder="e.g. Packaging intact and food still warm at pickup."
+      ></textarea>
+      @if (form.controls.qualityRemarks.touched && form.controls.qualityRemarks.hasError('maxlength')) {
+        <small class="field-error">Keep remarks under 1000 characters.</small>
+      }
+      @if (remarksError()) {
+        <small class="field-error">{{ remarksError() }}</small>
+      }
+    </div>
+  </form>
+
+  <ng-template pTemplate="footer">
+    <div class="dialog-actions">
+      <p-button label="Cancel" [text]="true" type="button" (onClick)="visible.set(false)" />
+      <p-button
+        [label]="confirmLabel()"
+        [severity]="confirmSeverity()"
+        icon="pi pi-check"
+        type="button"
+        [loading]="submitting()"
+        (onClick)="submit()"
+      />
+    </div>
+  </ng-template>
+</p-dialog>

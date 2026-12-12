@@ -1,0 +1,378 @@
+<section class="donor-page container">
+  <header class="donor-header surface-card">
+    <div class="donor-header__identity">
+      <p class="text-xs muted donor-header__eyebrow">Food donor workspace</p>
+      <h1>{{ auth.currentUser()?.fullName ?? 'Donor dashboard' }}</h1>
+      <p class="text-sm muted donor-header__tagline">
+        Publish surplus batches, watch split claims arrive, and verify pickups in real time.
+      </p>
+    </div>
+
+    <div class="donor-header__metrics">
+      <div
+        class="hygiene-badge"
+        [class.hygiene-badge--good]="hygieneTone() === 'good'"
+        [class.hygiene-badge--fair]="hygieneTone() === 'fair'"
+        [class.hygiene-badge--poor]="hygieneTone() === 'poor'"
+      >
+        <div class="hygiene-badge__head">
+          <i class="pi pi-shield" aria-hidden="true"></i>
+          <div>
+            <span class="text-xs">Hygiene score</span>
+            <strong>{{ hygieneOutOfFive() }} / 5.0</strong>
+          </div>
+        </div>
+        <div
+          class="hygiene-meter"
+          role="meter"
+          aria-label="Hygiene score"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          [attr.aria-valuenow]="hygienePercent()"
+        >
+          <span [style.width.%]="hygienePercent()"></span>
+        </div>
+        <span class="text-xs hygiene-badge__raw">{{ hygieneScore() }} / 100 impact score</span>
+      </div>
+
+      <div class="live-status" aria-live="polite">
+        <span
+          class="live-pulse-dot"
+          [class.live-pulse-dot--offline]="connectionState() !== 'connected'"
+        ></span>
+        <span class="text-xs">{{ liveLabel() }}</span>
+      </div>
+    </div>
+
+    <p-button
+      label="Post Surplus Batch"
+      icon="pi pi-plus"
+      type="button"
+      (onClick)="openPostDialog()"
+    />
+  </header>
+
+  <div class="kpi-grid">
+    <article class="kpi-card surface-card">
+      <span class="kpi-card__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
+      <div class="kpi-card__body">
+        <span class="text-xs muted">Active batches</span>
+        <strong>{{ activeBatches() }}</strong>
+      </div>
+    </article>
+
+    <article class="kpi-card surface-card">
+      <span class="kpi-card__icon"><i class="pi pi-users" aria-hidden="true"></i></span>
+      <div class="kpi-card__body">
+        <span class="text-xs muted">Servings remaining</span>
+        <strong>{{ servingsRemaining() }}</strong>
+      </div>
+    </article>
+
+    <article class="kpi-card surface-card">
+      <span class="kpi-card__icon"><i class="pi pi-heart" aria-hidden="true"></i></span>
+      <div class="kpi-card__body">
+        <span class="text-xs muted">Servings rescued</span>
+        <strong>{{ servingsRescued() }}</strong>
+      </div>
+    </article>
+
+    <article class="kpi-card surface-card">
+      <span class="kpi-card__icon"><i class="pi pi-hourglass" aria-hidden="true"></i></span>
+      <div class="kpi-card__body">
+        <span class="text-xs muted">Pending handovers</span>
+        <strong>{{ pendingHandovers() }}</strong>
+      </div>
+    </article>
+  </div>
+
+  <p-tabs [(value)]="activeTab" [scrollable]="true">
+    <p-tablist>
+      <p-tab value="active">
+        <i class="pi pi-bolt" aria-hidden="true"></i>
+        Active &amp; reserved
+        <span class="tab-count">{{ activeListings().length }}</span>
+      </p-tab>
+      <p-tab value="history">
+        <i class="pi pi-history" aria-hidden="true"></i>
+        Completed &amp; expired
+      </p-tab>
+    </p-tablist>
+
+    <p-tabpanels>
+      <p-tabpanel value="active">
+        @if (loading()) {
+          <div class="loading-grid" aria-busy="true" aria-label="Loading surplus batches">
+            @for (row of [1, 2, 3]; track row) {
+              <div class="surface-card skeleton-card">
+                <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 42%"></span>
+                <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 72%"></span>
+                <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 100%"></span>
+                <span class="skeleton-shimmer skeleton-shimmer--card"></span>
+              </div>
+            }
+          </div>
+        } @else if (loadError()) {
+          <div class="empty-state surface-card">
+            <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+            <h3>Could not load your batches</h3>
+            <p class="text-sm muted">{{ loadError() }}</p>
+            <p-button label="Retry" icon="pi pi-refresh" type="button" (onClick)="loadListings()" />
+          </div>
+        } @else if (!activeListings().length) {
+          <div class="empty-state surface-card">
+            <i class="pi pi-inbox" aria-hidden="true"></i>
+            <h3>No active surplus batches</h3>
+            <p class="text-sm muted">
+              Post your first batch and verified NGOs nearby will see it the moment it goes live.
+            </p>
+            <p-button
+              label="Post Surplus Batch"
+              icon="pi pi-plus"
+              type="button"
+              (onClick)="openPostDialog()"
+            />
+          </div>
+        } @else {
+          <div class="batch-grid">
+            @for (listing of activeListings(); track listing.id) {
+              <article class="batch-card surface-card animate__animated animate__fadeInUp animate__faster">
+                <header class="batch-card__head">
+                  <div class="batch-card__title">
+                    <div class="batch-card__badges">
+                      <app-status-badge kind="listing" [value]="listing.status" />
+                      <span class="category-chip">{{ categoryLabel(listing.foodCategory) }}</span>
+                    </div>
+                    <h2>{{ listing.title }}</h2>
+                  </div>
+                  <app-countdown-timer [expiresAtUtc]="listing.expiresAtUtc" />
+                </header>
+
+                <p class="batch-card__description text-sm">{{ listing.description }}</p>
+
+                <div class="batch-card__meta">
+                  <app-status-badge kind="storage" [value]="listing.storageCondition" />
+                  <span class="hygiene-shield">
+                    <i class="pi pi-shield" aria-hidden="true"></i>
+                    Hygiene confirmed
+                  </span>
+                </div>
+
+                <div class="batch-card__servings">
+                  <div class="batch-card__servings-head">
+                    <span class="text-xs muted">
+                      {{ listing.remainingServings }} of {{ listing.totalServings }} servings
+                      remaining
+                    </span>
+                    <strong class="text-xs">{{ remainingPercent(listing) }}%</strong>
+                  </div>
+                  <p-progressBar
+                    [value]="remainingPercent(listing)"
+                    [showValue]="false"
+                    [style]="{ height: '8px' }"
+                  />
+                </div>
+
+                <p class="batch-card__address text-sm">
+                  <i class="pi pi-map-marker" aria-hidden="true"></i>
+                  <span>{{ listing.pickupAddress }}</span>
+                </p>
+
+                @if (listing.reservations.length) {
+                  <button
+                    type="button"
+                    class="claims-toggle"
+                    [attr.aria-expanded]="isExpanded(listing.id)"
+                    (click)="toggleExpanded(listing.id)"
+                  >
+                    <span>
+                      <i class="pi pi-users" aria-hidden="true"></i>
+                      {{ listing.reservations.length }}
+                      {{ listing.reservations.length === 1 ? 'claim' : 'claims' }} ·
+                      {{ reservedCount(listing) }} awaiting handover
+                    </span>
+                    <i
+                      class="pi"
+                      [class.pi-chevron-down]="!isExpanded(listing.id)"
+                      [class.pi-chevron-up]="isExpanded(listing.id)"
+                      aria-hidden="true"
+                    ></i>
+                  </button>
+
+                  @if (isExpanded(listing.id)) {
+                    <div class="claims-list">
+                      @for (reservation of listing.reservations; track reservation.id) {
+                        <div class="claim-row">
+                          <div class="claim-row__ngo">
+                            <strong>{{ reservation.ngoName }}</strong>
+                            <span class="text-xs muted">
+                              {{ reservation.distributingAgencyName ?? 'Agency not provided' }}
+                            </span>
+                          </div>
+
+                          <div class="claim-row__facts">
+                            <span class="servings-chip">{{ reservation.claimedServings }} servings</span>
+                            <span class="claim-row__volunteer text-xs">
+                              <i class="pi pi-user" aria-hidden="true"></i>
+                              {{ reservation.assignedVolunteerName }}
+                            </span>
+                          </div>
+
+                          <div class="claim-row__status">
+                            <app-status-badge kind="reservation" [value]="reservation.status" />
+                          </div>
+
+                          <div class="claim-row__foot">
+                            <span
+                              [class]="'claim-row__freshness text-xs claim-row__freshness--' + freshnessTone(reservation)"
+                            >
+                              <i class="pi pi-info-circle" aria-hidden="true"></i>
+                              {{ freshnessText(reservation) }}
+                            </span>
+
+                            @if (reservation.qualityRemarks) {
+                              <p class="claim-row__remarks text-xs">
+                                “{{ reservation.qualityRemarks }}”
+                              </p>
+                            }
+                          </div>
+
+                          @if (reservation.status === 'Reserved') {
+                            <p-button
+                              label="Verify OTP & Handover"
+                              icon="pi pi-key"
+                              size="small"
+                              type="button"
+                              (onClick)="openHandover(reservation)"
+                            />
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+                } @else {
+                  <p class="batch-card__noclaims text-xs muted">
+                    No NGO claims yet — this batch is visible to verified NGOs nearby.
+                  </p>
+                }
+              </article>
+            }
+          </div>
+        }
+      </p-tabpanel>
+
+      <p-tabpanel value="history">
+        @if (loading()) {
+          <div class="loading-grid" aria-busy="true" aria-label="Loading batch history">
+            @for (row of [1, 2]; track row) {
+              <div class="surface-card skeleton-card">
+                <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 48%"></span>
+                <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 84%"></span>
+                <span class="skeleton-shimmer skeleton-shimmer--card"></span>
+              </div>
+            }
+          </div>
+        } @else if (loadError()) {
+          <div class="empty-state surface-card">
+            <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+            <h3>Could not load batch history</h3>
+            <p class="text-sm muted">{{ loadError() }}</p>
+            <p-button label="Retry" icon="pi pi-refresh" type="button" (onClick)="loadListings()" />
+          </div>
+        } @else if (!historyListings().length) {
+          <div class="empty-state surface-card">
+            <i class="pi pi-history" aria-hidden="true"></i>
+            <h3>No completed batches yet</h3>
+            <p class="text-sm muted">
+              Verified handovers and expired batches will be archived here with their pickup trail.
+            </p>
+          </div>
+        } @else {
+          <div class="batch-grid">
+            @for (listing of historyListings(); track listing.id) {
+              <article class="batch-card batch-card--history surface-card animate__animated animate__fadeInUp animate__faster">
+                <header class="batch-card__head">
+                  <div class="batch-card__title">
+                    <div class="batch-card__badges">
+                      <app-status-badge kind="listing" [value]="listing.status" />
+                      <span class="category-chip">{{ categoryLabel(listing.foodCategory) }}</span>
+                    </div>
+                    <h2>{{ listing.title }}</h2>
+                  </div>
+                  <span class="history-stamp text-xs muted">{{ listing.status }}</span>
+                </header>
+
+                <p class="batch-card__description text-sm">{{ listing.description }}</p>
+
+                <div class="batch-card__meta">
+                  <app-status-badge kind="storage" [value]="listing.storageCondition" />
+                  <span class="hygiene-shield">
+                    <i class="pi pi-shield" aria-hidden="true"></i>
+                    Hygiene confirmed
+                  </span>
+                </div>
+
+                <div class="batch-card__servings">
+                  <div class="batch-card__servings-head">
+                    <span class="text-xs muted">
+                      {{ listing.totalServings - listing.remainingServings }} of
+                      {{ listing.totalServings }} servings collected
+                    </span>
+                    <strong class="text-xs">{{ rescuedPercent(listing) }}%</strong>
+                  </div>
+                  <p-progressBar
+                    [value]="rescuedPercent(listing)"
+                    [showValue]="false"
+                    [style]="{ height: '8px' }"
+                  />
+                </div>
+
+                <p class="batch-card__address text-sm">
+                  <i class="pi pi-map-marker" aria-hidden="true"></i>
+                  <span>{{ listing.pickupAddress }}</span>
+                </p>
+
+                @if (listing.reservations.length) {
+                  <div class="claims-list claims-list--static">
+                    @for (reservation of listing.reservations; track reservation.id) {
+                      <div class="claim-row claim-row--compact">
+                        <div class="claim-row__ngo">
+                          <strong>{{ reservation.ngoName }}</strong>
+                          <span class="text-xs muted">
+                            {{ reservation.distributingAgencyName ?? 'Agency not provided' }}
+                          </span>
+                        </div>
+                        <div class="claim-row__facts">
+                          <span class="servings-chip">{{ reservation.claimedServings }} servings</span>
+                          <span class="claim-row__volunteer text-xs">{{ reservation.assignedVolunteerName }}</span>
+                        </div>
+                        <div class="claim-row__status">
+                          <app-status-badge kind="reservation" [value]="reservation.status" />
+                        </div>
+                        @if (reservation.qualityRemarks) {
+                          <p class="claim-row__remarks text-xs">“{{ reservation.qualityRemarks }}”</p>
+                        }
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  <p class="batch-card__noclaims text-xs muted">
+                    This batch expired without a confirmed handover.
+                  </p>
+                }
+              </article>
+            }
+          </div>
+        }
+      </p-tabpanel>
+    </p-tabpanels>
+  </p-tabs>
+
+  <app-post-batch-dialog [(visible)]="postDialogVisible" (created)="onBatchCreated()" />
+
+  <app-otp-handover-dialog
+    [(visible)]="handoverVisible"
+    [reservation]="selectedReservation()"
+    (handedOver)="onHandoverCompleted()"
+  />
+</section>

@@ -1,0 +1,274 @@
+<p-dialog
+  [(visible)]="visible"
+  header="Post surplus batch"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: 'min(720px, 95vw)' }"
+  [contentStyle]="{ 'max-height': '70vh', 'overflow-y': 'auto' }"
+  appendTo="body"
+  (onShow)="onShow()"
+  (onHide)="onHide()"
+>
+  <form [formGroup]="form" (ngSubmit)="submit()" class="post-batch" novalidate>
+    <p class="text-sm muted post-batch__intro">
+      Tell nearby NGOs what is available, how long it stays safe, and where to collect it.
+    </p>
+
+    @if (formError()) {
+      <div class="form-banner" role="alert">
+        <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+        <span>{{ formError() }}</span>
+      </div>
+    }
+
+    <div class="form-grid form-grid--two">
+      <div class="form-field span-2">
+        <label for="batchTitle">Food title</label>
+        <input
+          id="batchTitle"
+          pInputText
+          type="text"
+          formControlName="title"
+          maxlength="200"
+          placeholder="e.g. Veg biryani and raita"
+          autocomplete="off"
+        />
+        @if (form.controls.title.touched && form.controls.title.hasError('required')) {
+          <small class="field-error">A short title is required.</small>
+        }
+        @if (form.controls.title.hasError('maxlength')) {
+          <small class="field-error">Keep the title under 200 characters.</small>
+        }
+        @if (serverError('title'); as message) {
+          <small class="field-error">{{ message }}</small>
+        }
+      </div>
+
+      <div class="form-field span-2">
+        <label for="batchDescription">Description</label>
+        <textarea
+          id="batchDescription"
+          pTextarea
+          formControlName="description"
+          rows="3"
+          maxlength="2000"
+          placeholder="Menu, allergens, packaging and handling notes for the pickup team."
+        ></textarea>
+        @if (form.controls.description.touched && form.controls.description.hasError('required')) {
+          <small class="field-error">Describe the food so NGOs can plan distribution.</small>
+        }
+        @if (serverError('description'); as message) {
+          <small class="field-error">{{ message }}</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="batchCategory">Food category</label>
+        <p-select
+          inputId="batchCategory"
+          formControlName="foodCategory"
+          [options]="foodCategories"
+          optionLabel="label"
+          optionValue="value"
+          appendTo="body"
+        />
+      </div>
+
+      <div class="form-field">
+        <label for="batchServings">Total servings</label>
+        <p-inputnumber
+          inputId="batchServings"
+          formControlName="totalServings"
+          [min]="1"
+          [showButtons]="true"
+          buttonLayout="horizontal"
+          incrementButtonIcon="pi pi-plus"
+          decrementButtonIcon="pi pi-minus"
+          [step]="1"
+        />
+        @if (
+          form.controls.totalServings.touched &&
+          (form.controls.totalServings.hasError('min') ||
+            form.controls.totalServings.hasError('required'))
+        ) {
+          <small class="field-error">Total servings must be at least 1.</small>
+        }
+        @if (serverError('totalServings'); as message) {
+          <small class="field-error">{{ message }}</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="batchStorage">Storage condition</label>
+        <p-select
+          inputId="batchStorage"
+          formControlName="storageCondition"
+          [options]="storageConditions"
+          optionLabel="label"
+          optionValue="value"
+          appendTo="body"
+        />
+      </div>
+
+      <div class="form-field">
+        <label for="batchPrepared">Prepared at</label>
+        <input id="batchPrepared" pInputText type="datetime-local" formControlName="preparedAt" />
+        @if (form.controls.preparedAt.touched && form.controls.preparedAt.invalid) {
+          <small class="field-error">Enter when the food was prepared.</small>
+        }
+      </div>
+
+      <div class="form-field span-2">
+        <label for="batchExpires">Safe until (expiry)</label>
+        <input id="batchExpires" pInputText type="datetime-local" formControlName="expiresAt" />
+        <div class="shelf-life-actions">
+          <span class="text-xs muted">Quick shelf life:</span>
+          <p-button
+            label="+2h"
+            size="small"
+            [outlined]="true"
+            type="button"
+            (onClick)="applyShelfLife(2)"
+          />
+          <p-button
+            label="+3h"
+            size="small"
+            [outlined]="true"
+            type="button"
+            (onClick)="applyShelfLife(3)"
+          />
+          <p-button
+            label="+4h"
+            size="small"
+            [outlined]="true"
+            type="button"
+            (onClick)="applyShelfLife(4)"
+          />
+        </div>
+        @if (form.controls.expiresAt.touched && form.controls.expiresAt.invalid) {
+          <small class="field-error">Choose the time this food stops being safe to eat.</small>
+        }
+        @if (
+          (form.controls.expiresAt.touched || form.controls.preparedAt.touched) &&
+          form.hasError('expiryBeforePrepared')
+        ) {
+          <small class="field-error">Expiry must be after the preparation time.</small>
+        }
+        @if (form.hasError('shelfLifeTooLong')) {
+          <small class="field-error">Shelf life cannot exceed 12 hours.</small>
+        }
+        @if (form.hasError('expiryInPast')) {
+          <small class="field-error">Expiry must be in the future.</small>
+        }
+      </div>
+
+      <div class="form-field span-2">
+        <label for="batchAddress">Pickup address</label>
+        <input
+          id="batchAddress"
+          pInputText
+          type="text"
+          formControlName="pickupAddress"
+          maxlength="500"
+          placeholder="Building, street, area, city"
+          autocomplete="street-address"
+        />
+        @if (form.controls.pickupAddress.touched && form.controls.pickupAddress.hasError('required')) {
+          <small class="field-error">A pickup address is required.</small>
+        }
+        @if (serverError('pickupAddress'); as message) {
+          <small class="field-error">{{ message }}</small>
+        }
+      </div>
+
+      <div class="span-2 map-picker">
+        <div class="map-picker__toolbar">
+          <input
+            pInputText
+            type="search"
+            class="map-picker__search"
+            placeholder="Search an address or landmark…"
+            aria-label="Search for a pickup address"
+            (input)="onSearchInput($event)"
+            (keydown.enter)="$event.preventDefault()"
+          />
+          <p-button
+            label="Use my GPS"
+            icon="pi pi-map-marker"
+            size="small"
+            [outlined]="true"
+            [loading]="locating()"
+            type="button"
+            (onClick)="useGps()"
+          />
+        </div>
+
+        @if (searching()) {
+          <p class="text-xs muted map-picker__status">Searching OpenStreetMap…</p>
+        }
+        @if (searchError()) {
+          <p class="text-xs field-error map-picker__status">{{ searchError() }}</p>
+        }
+
+        @if (suggestions().length) {
+          <ul class="map-picker__suggestions">
+            @for (suggestion of suggestions(); track suggestion.place_id) {
+              <li>
+                <button type="button" (click)="selectSuggestion(suggestion)">
+                  <i class="pi pi-map-marker" aria-hidden="true"></i>
+                  <span>{{ suggestion.display_name }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+
+        <div
+          #mapHost
+          class="map-picker__canvas"
+          role="application"
+          aria-label="Pickup location map. Tap to place the pin or drag it."
+        ></div>
+
+        <p class="text-xs muted map-picker__hint">
+          Tap the map to place the pin or drag it to adjust. Tiles © OpenStreetMap contributors.
+        </p>
+
+        @if (
+          (form.controls.latitude.touched || form.controls.longitude.touched) &&
+          (form.controls.latitude.invalid || form.controls.longitude.invalid)
+        ) {
+          <small class="field-error">Drop a valid pin on the map to set pickup coordinates.</small>
+        }
+      </div>
+
+      <div class="span-2 hygiene-check">
+        <p-checkbox
+          inputId="hygieneConfirmed"
+          formControlName="hygieneConfirmed"
+          [binary]="true"
+        />
+        <label for="hygieneConfirmed">
+          I confirm this food was prepared, handled and stored under safe hygiene conditions.
+        </label>
+      </div>
+      @if (form.controls.hygieneConfirmed.touched && form.controls.hygieneConfirmed.invalid) {
+        <small class="field-error span-2">Food-safety confirmation is mandatory.</small>
+      }
+    </div>
+  </form>
+
+  <ng-template pTemplate="footer">
+    <div class="dialog-actions">
+      <p-button label="Cancel" [text]="true" type="button" (onClick)="visible.set(false)" />
+      <p-button
+        label="Publish batch"
+        icon="pi pi-send"
+        type="button"
+        [loading]="submitting()"
+        (onClick)="submit()"
+      />
+    </div>
+  </ng-template>
+</p-dialog>

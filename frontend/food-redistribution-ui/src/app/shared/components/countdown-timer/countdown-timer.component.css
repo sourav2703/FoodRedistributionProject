@@ -1,0 +1,64 @@
+:host {
+  display: inline-flex;
+}
+
+.countdown-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  line-height: 1.4;
+}
+
+.countdown-timer i {
+  font-size: 0.8rem;
+}
+
+.countdown-timer--safe {
+  color: #047857;
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+}
+
+.countdown-timer--warning {
+  color: #b45309;
+  background: #fffbeb;
+  border-color: #fcd34d;
+}
+
+.countdown-timer--critical {
+  color: #b91c1c;
+  background: #fef2f2;
+  border-color: rgba(220, 38, 38, 0.55);
+}
+
+/* Keep the global urgency pulse but tint it red for the < 30 min state. */
+@keyframes countdown-critical-glow {
+  0%,
+  100% {
+    border-color: rgba(220, 38, 38, 0.5);
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.22);
+  }
+  50% {
+    border-color: rgba(220, 38, 38, 0.95);
+    box-shadow: 0 0 0 6px rgba(220, 38, 38, 0.08);
+  }
+}
+
+.countdown-timer--critical.urgency-glow {
+  border-color: rgba(220, 38, 38, 0.65);
+  animation: countdown-critical-glow 1.6s ease-in-out infinite;
+}
+
+.countdown-timer--expired {
+  color: #64748b;
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
