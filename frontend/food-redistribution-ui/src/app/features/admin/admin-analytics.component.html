@@ -1,0 +1,208 @@
+@if (analytics(); as data) {
+  <div class="analytics">
+    <article class="hero-card animate__animated animate__fadeInUp" aria-label="Waste mitigation summary">
+      <div class="hero-card__body">
+        <p class="hero-card__eyebrow">Waste mitigation rate</p>
+        <p class="hero-card__value">
+          {{ clampRate(data.wasteMitigationRatePercent) | number: '1.0-2' }}<span>%</span>
+        </p>
+        <p class="hero-card__caption">
+          {{ data.totalServingsRescued | number }} of {{ data.totalServingsPosted | number }}
+          servings were rescued before expiry across {{ data.totalListings | number }} surplus batches.
+        </p>
+      </div>
+
+      <div class="hero-card__meter">
+        <div
+          class="hero-card__meter-track"
+          role="meter"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          [attr.aria-valuenow]="clampRate(data.wasteMitigationRatePercent)"
+          aria-label="Waste mitigation rate percent">
+          <span [style.width.%]="clampRate(data.wasteMitigationRatePercent)"></span>
+        </div>
+        <div class="hero-card__meter-labels text-xs">
+          <span>0%</span>
+          <span>{{ data.totalServingsExpired | number }} servings expired</span>
+          <span>100%</span>
+        </div>
+      </div>
+    </article>
+
+    <section class="kpi-grid" aria-label="Key waste mitigation indicators">
+      <article class="kpi-card animate__animated animate__fadeInUp">
+        <span class="kpi-card__icon kpi-card__icon--emerald" aria-hidden="true">
+          <i class="pi pi-heart-fill"></i>
+        </span>
+        <span class="kpi-card__text">
+          <span class="kpi-card__label">Servings rescued</span>
+          <strong class="kpi-card__value">{{ data.totalServingsRescued | number }}</strong>
+        </span>
+      </article>
+
+      <article class="kpi-card animate__animated animate__fadeInUp">
+        <span class="kpi-card__icon kpi-card__icon--slate" aria-hidden="true">
+          <i class="pi pi-box"></i>
+        </span>
+        <span class="kpi-card__text">
+          <span class="kpi-card__label">Servings posted</span>
+          <strong class="kpi-card__value">{{ data.totalServingsPosted | number }}</strong>
+        </span>
+      </article>
+
+      <article class="kpi-card animate__animated animate__fadeInUp">
+        <span class="kpi-card__icon kpi-card__icon--red" aria-hidden="true">
+          <i class="pi pi-trash"></i>
+        </span>
+        <span class="kpi-card__text">
+          <span class="kpi-card__label">Servings expired</span>
+          <strong class="kpi-card__value">{{ data.totalServingsExpired | number }}</strong>
+        </span>
+      </article>
+
+      <button
+        type="button"
+        class="kpi-card kpi-card--action animate__animated animate__fadeInUp"
+        (click)="openPendingKyc.emit()"
+        aria-label="Review pending KYC approvals">
+        <span class="kpi-card__icon kpi-card__icon--amber" aria-hidden="true">
+          <i class="pi pi-id-card"></i>
+        </span>
+        <span class="kpi-card__text">
+          <span class="kpi-card__label">Pending KYC approvals</span>
+          <strong class="kpi-card__value">{{ data.pendingKycCount | number }}</strong>
+        </span>
+        <i class="pi pi-arrow-right kpi-card__chevron" aria-hidden="true"></i>
+      </button>
+
+      <article
+        class="kpi-card animate__animated animate__fadeInUp"
+        [class.kpi-card--alert]="data.staleQualityFlagsCount > 0">
+        <span
+          class="kpi-card__icon"
+          [class.kpi-card__icon--red]="data.staleQualityFlagsCount > 0"
+          [class.kpi-card__icon--slate]="data.staleQualityFlagsCount === 0"
+          aria-hidden="true">
+          <i class="pi pi-exclamation-triangle"></i>
+        </span>
+        <span class="kpi-card__text">
+          <span class="kpi-card__label">Stale quality alerts</span>
+          <strong
+            class="kpi-card__value"
+            [class.kpi-card__value--danger]="data.staleQualityFlagsCount > 0">
+            {{ data.staleQualityFlagsCount | number }}
+          </strong>
+        </span>
+      </article>
+
+      <article class="kpi-card animate__animated animate__fadeInUp">
+        <span class="kpi-card__icon kpi-card__icon--blue" aria-hidden="true">
+          <i class="pi pi-map"></i>
+        </span>
+        <span class="kpi-card__text">
+          <span class="kpi-card__label">Active listings</span>
+          <strong class="kpi-card__value">{{ data.activeListings | number }}</strong>
+        </span>
+      </article>
+
+      <article class="kpi-card animate__animated animate__fadeInUp">
+        <span class="kpi-card__icon kpi-card__icon--emerald" aria-hidden="true">
+          <i class="pi pi-shop"></i>
+        </span>
+        <span class="kpi-card__text">
+          <span class="kpi-card__label">Approved donors</span>
+          <strong class="kpi-card__value">{{ data.approvedDonors | number }}</strong>
+        </span>
+      </article>
+
+      <article class="kpi-card animate__animated animate__fadeInUp">
+        <span class="kpi-card__icon kpi-card__icon--emerald" aria-hidden="true">
+          <i class="pi pi-users"></i>
+        </span>
+        <span class="kpi-card__text">
+          <span class="kpi-card__label">Approved NGOs</span>
+          <strong class="kpi-card__value">{{ data.approvedNgos | number }}</strong>
+        </span>
+      </article>
+
+      <article class="kpi-card animate__animated animate__fadeInUp">
+        <span class="kpi-card__icon kpi-card__icon--slate" aria-hidden="true">
+          <i class="pi pi-user-minus"></i>
+        </span>
+        <span class="kpi-card__text">
+          <span class="kpi-card__label">Deactivated accounts</span>
+          <strong class="kpi-card__value">{{ data.deactivatedAccountsCount | number }}</strong>
+        </span>
+      </article>
+    </section>
+
+    <section class="chart-grid" aria-label="Waste analytics charts">
+      <article class="surface-card chart-card">
+        <header class="chart-card__head">
+          <div>
+            <h2>Servings by food category</h2>
+            <p class="text-xs muted">Posted, rescued and expired portions per category.</p>
+          </div>
+          <span class="chart-card__legend" aria-hidden="true">Grouped bars</span>
+        </header>
+
+        <div class="chart-frame">
+          <p-chart
+            #categoryChart
+            type="bar"
+            [data]="barData()"
+            [options]="barOptions()"
+            [responsive]="true"
+            ariaLabel="Grouped bar chart comparing servings posted, rescued and expired across food categories." />
+        </div>
+      </article>
+
+      <article class="surface-card chart-card">
+        <header class="chart-card__head">
+          <div>
+            <h2>Listing lifecycle</h2>
+            <p class="text-xs muted">Distribution of surplus batches by status.</p>
+          </div>
+          <span class="chart-card__legend" aria-hidden="true">Doughnut</span>
+        </header>
+
+        <div class="chart-frame">
+          <p-chart
+            #statusChart
+            type="doughnut"
+            [data]="doughnutData()"
+            [options]="doughnutOptions()"
+            [responsive]="true"
+            ariaLabel="Doughnut chart showing how many listings are available, partially reserved, reserved, completed or expired." />
+        </div>
+      </article>
+    </section>
+
+    <p class="text-xs muted chart-summary">
+      Chart summary — {{ statusSummary() }}.
+    </p>
+  </div>
+} @else if (loading()) {
+  <div class="analytics" aria-busy="true" aria-label="Loading waste analytics">
+    <div class="hero-card hero-card--skeleton">
+      <span class="skeleton-shimmer skeleton-shimmer--line"></span>
+      <span class="skeleton-shimmer skeleton-shimmer--line"></span>
+    </div>
+    <div class="kpi-grid">
+      @for (item of [1, 2, 3, 4, 5, 6, 7, 8]; track item) {
+        <div class="kpi-card kpi-card--skeleton">
+          <span class="skeleton-shimmer kpi-card__skeleton-icon"></span>
+          <span class="skeleton-shimmer skeleton-shimmer--line kpi-card__skeleton-line"></span>
+        </div>
+      }
+    </div>
+  </div>
+} @else {
+  <div class="surface-card analytics-empty" role="alert">
+    <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+    <h2>Analytics unavailable</h2>
+    <p class="text-sm muted">{{ error() ?? 'The analytics snapshot could not be loaded.' }}</p>
+    <p class="text-xs muted">Use the console refresh button to try again.</p>
+  </div>
+}

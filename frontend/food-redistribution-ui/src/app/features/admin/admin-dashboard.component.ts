@@ -1,51 +1,127 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MessageService } from 'primeng/api';
+import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
+import { TabsModule } from 'primeng/tabs';
 import { AuthService } from '../../core/auth/auth.service';
+import { problemMessage } from '../../core/http/problem-details.util';
+import { VerificationStatus } from '../../core/models/auth.models';
+import { AdminAnalyticsDto } from '../../core/models/admin.models';
+import { AdminService } from '../../core/services/admin.service';
+import { AdminAccountsComponent } from './admin-accounts.component';
+import { AdminAnalyticsComponent } from './admin-analytics.component';
+import { AdminAuditLogsComponent } from './admin-audit-logs.component';
 
+type AdminTab = 'analytics' | 'accounts' | 'audit';
+
+interface AccountsRequest {
+  status: VerificationStatus | 'All';
+  nonce: number;
+}
+
+/**
+ * Admin console shell: a single header plus three tabs (waste analytics, KYC & account
+ * governance, audit trail). This component owns the analytics snapshot so the tab badge and
+ * the KPI cards always agree, and fans a refresh tick out to the two server-paged tabs.
+ */
 @Component({
   selector: 'app-admin-dashboard',
   standalone: true,
-  imports: [TagModule],
+  imports: [
+    ButtonModule,
+    TagModule,
+    TabsModule,
+    AdminAnalyticsComponent,
+    AdminAccountsComponent,
+    AdminAuditLogsComponent
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <section class="container placeholder">
-      <header class="placeholder__head">
-        <div>
-          <p class="text-xs muted placeholder__eyebrow">Platform governance</p>
-          <h1>Console, {{ auth.currentUser()?.fullName }}</h1>
-          <p class="muted">KYC review, waste analytics and the immutable audit trail will sit here.</p>
-        </div>
-        <p-tag value="Administrator" severity="danger" icon="pi pi-shield" />
-      </header>
-
-      <div class="placeholder__grid">
-        <article class="surface-card placeholder__card">
-          <span class="placeholder__icon"><i class="pi pi-id-card" aria-hidden="true"></i></span>
-          <h2>KYC review console</h2>
-          <p class="muted text-sm">Approve, reject with a reason, or deactivate donor and NGO accounts.</p>
-          <span class="placeholder__soon">Sprint 8</span>
-        </article>
-
-        <article class="surface-card placeholder__card">
-          <span class="placeholder__icon"><i class="pi pi-chart-bar" aria-hidden="true"></i></span>
-          <h2>Waste analytics</h2>
-          <p class="muted text-sm">Servings rescued vs expired, category breakdown and mitigation rate.</p>
-          <span class="placeholder__soon">Sprint 8</span>
-        </article>
-
-        <article class="surface-card placeholder__card">
-          <span class="placeholder__icon"><i class="pi pi-history" aria-hidden="true"></i></span>
-          <h2>Audit log</h2>
-          <p class="muted text-sm">Append-only, searchable record of every governance action.</p>
-          <span class="placeholder__soon">Sprint 8</span>
-        </article>
-      </div>
-
-      <p class="text-sm muted">Sprint 8 admin console coming next.</p>
-    </section>
-  `,
-  styleUrl: '../../shared/placeholder.css'
+  templateUrl: './admin-dashboard.component.html',
+  styleUrl: './admin-dashboard.component.css'
 })
 export class AdminDashboardComponent {
   protected readonly auth = inject(AuthService);
+
+  private readonly admin = inject(AdminService);
+  private readonly messages = inject(MessageService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly activeTab = signal<AdminTab>('analytics');
+  protected readonly analytics = signal<AdminAnalyticsDto | null>(null);
+  protected readonly loadingAnalytics = signal(true);
+  protected readonly analyticsError = signal<string | null>(null);
+  protected readonly refreshing = signal(false);
+  protected readonly refreshTick = signal(0);
+  protected readonly accountsRequest = signal<AccountsRequest>({ status: 'All', nonce: 0 });
+
+  constructor() {
+    this.loadAnalytics();
+  }
+
+  protected loadAnalytics(background = false): void {
+    if (!background) {
+      this.loadingAnalytics.set(true);
+    }
+
+    this.admin
+      .getAnalytics()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (analytics) => {
+          this.analytics.set(analytics);
+          this.analyticsError.set(null);
+          this.loadingAnalytics.set(false);
+        },
+        error: (error: unknown) => {
+          const message = problemMessage(error, 'Waste analytics could not be loaded.');
+          this.analyticsError.set(message);
+          this.loadingAnalytics.set(false);
+
+          if (!background) {
+            this.messages.add({
+              severity: 'error',
+              summary: 'Analytics unavailable',
+              detail: message,
+              life: 6000
+            });
+          }
+        }
+      });
+  }
+
+  /** Header quick refresh: reload the KPI snapshot and re-query both paged tabs. */
+  protected refreshAll(): void {
+    if (this.refreshing()) {
+      return;
+    }
+
+    this.refreshing.set(true);
+    this.loadAnalytics(true);
+    this.refreshTick.update((tick) => tick + 1);
+
+    window.setTimeout(() => {
+      this.refreshing.set(false);
+      this.messages.add({
+        severity: 'info',
+        summary: 'Console refreshed',
+        detail: 'Analytics, accounts and audit logs have been reloaded.',
+        life: 3000
+      });
+    }, 400);
+  }
+
+  /** Jump from the pending-KYC KPI straight to the filtered accounts tab. */
+  protected openPendingKyc(): void {
+    this.accountsRequest.update((request) => ({
+      status: 'Pending',
+      nonce: request.nonce + 1
+    }));
+    this.activeTab.set('accounts');
+  }
+
+  /** An account action changes pending/KYC counters, so refresh the KPI snapshot. */
+  protected onAccountsChanged(): void {
+    this.loadAnalytics(true);
+  }
 }

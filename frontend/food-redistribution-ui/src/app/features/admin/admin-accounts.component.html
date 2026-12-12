@@ -1,0 +1,275 @@
+<section class="accounts">
+  <div class="accounts-toolbar surface-card">
+    <div class="filter-field">
+      <span class="filter-field__label">Verification status</span>
+      <p-select
+        [options]="statusOptions"
+        optionLabel="label"
+        optionValue="value"
+        [ngModel]="status()"
+        (ngModelChange)="onStatusChange($event)"
+        ariaLabel="Filter by verification status" />
+    </div>
+
+    <div class="filter-field">
+      <span class="filter-field__label">Role</span>
+      <p-select
+        [options]="roleOptions"
+        optionLabel="label"
+        optionValue="value"
+        [ngModel]="role()"
+        (ngModelChange)="onRoleChange($event)"
+        ariaLabel="Filter by role" />
+    </div>
+
+    <div class="filter-field filter-field--grow">
+      <span class="filter-field__label">Quick search</span>
+      <span class="search-wrap">
+        <i class="pi pi-search" aria-hidden="true"></i>
+        <input
+          pInputText
+          type="search"
+          [ngModel]="searchTerm()"
+          (ngModelChange)="onSearchInput($event)"
+          placeholder="Organisation name or email"
+          autocomplete="off"
+          aria-label="Search accounts by organisation name or email" />
+      </span>
+    </div>
+
+    <p-button
+      label="Reset"
+      icon="pi pi-filter-slash"
+      severity="secondary"
+      [text]="true"
+      (onClick)="resetFilters()" />
+  </div>
+
+  <div class="accounts-meta row-between">
+    <p class="text-xs muted">
+      Showing {{ filteredAccounts().length }} of {{ accounts().length }} accounts
+      <span aria-hidden="true">·</span>
+      {{ status() === 'All' ? 'all statuses' : status() }}
+      <span aria-hidden="true">·</span>
+      {{ roleFilterLabel() }}
+    </p>
+    <span class="text-xs muted" aria-hidden="true">Server filters + client search</span>
+  </div>
+
+  @if (error(); as message) {
+    <div class="accounts-alert" role="alert">
+      <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+      <span>
+        <strong>Account list unavailable.</strong>
+        {{ message }}
+      </span>
+      <p-button
+        label="Retry"
+        icon="pi pi-refresh"
+        size="small"
+        [text]="true"
+        (onClick)="loadAccounts()" />
+    </div>
+  }
+
+  <p class="table-hint text-xs muted">Swipe horizontally to see every column.</p>
+
+  <div class="accounts-table surface-card surface-card--flush">
+    <p-table
+      [value]="filteredAccounts()"
+      [loading]="loading()"
+      [paginator]="true"
+      [rows]="10"
+      [rowsPerPageOptions]="[10, 20, 50]"
+      [showCurrentPageReport]="true"
+      currentPageReportTemplate="Showing {first} to {last} of {totalRecords} accounts"
+      dataKey="id"
+      [tableStyle]="{ 'min-width': '1080px' }">
+      <ng-template pTemplate="header">
+        <tr>
+          <th scope="col">Organisation</th>
+          <th scope="col">Role</th>
+          <th scope="col">Credentials</th>
+          <th scope="col">KYC status</th>
+          <th scope="col">Access</th>
+          <th scope="col">KYC documents</th>
+          <th scope="col">Governance actions</th>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="body" let-account>
+        <tr>
+          <td>
+            <div class="account-identity">
+              <strong class="wrap-anywhere">{{ account.fullName }}</strong>
+              <a class="account-email wrap-anywhere" [href]="'mailto:' + account.email">
+                {{ account.email }}
+              </a>
+              @if (account.rejectionReason) {
+                <span class="rejection-note text-xs">
+                  <i class="pi pi-info-circle" aria-hidden="true"></i>
+                  {{ account.rejectionReason }}
+                </span>
+              }
+            </div>
+          </td>
+
+          <td>
+            <p-tag
+              [value]="roleLabel(account.role)"
+              [severity]="roleSeverity(account.role)" />
+          </td>
+
+          <td>
+            <ul class="credential-list">
+              @for (line of credentialLines(account); track line) {
+                <li class="wrap-anywhere">{{ line }}</li>
+              }
+            </ul>
+          </td>
+
+          <td>
+            <p-tag
+              [value]="account.verificationStatus"
+              [severity]="verificationSeverity(account.verificationStatus)"
+              [icon]="account.verificationStatus === 'Approved' ? 'pi pi-verified' : account.verificationStatus === 'Rejected' ? 'pi pi-times-circle' : 'pi pi-clock'" />
+          </td>
+
+          <td>
+            <p-tag
+              [value]="account.isActive ? 'Active' : 'Deactivated'"
+              [severity]="account.isActive ? 'success' : 'danger'"
+              [icon]="account.isActive ? 'pi pi-check-circle' : 'pi pi-ban'" />
+          </td>
+
+          <td>
+            <div class="doc-chips">
+              @for (document of account.documents; track document.id) {
+                <button
+                  type="button"
+                  class="doc-chip"
+                  [attr.aria-label]="'Preview KYC document ' + document.originalFileName"
+                  (click)="openDocument(account, document)">
+                  <i [class]="docIcon(document.contentType)" aria-hidden="true"></i>
+                  <span class="wrap-anywhere">{{ document.originalFileName }}</span>
+                </button>
+              } @empty {
+                <span class="text-xs muted">No documents</span>
+              }
+            </div>
+          </td>
+
+          <td>
+            <div class="row-actions">
+              @if (account.verificationStatus !== 'Approved') {
+                <p-button
+                  label="Approve"
+                  icon="pi pi-check"
+                  size="small"
+                  [loading]="busyUserId() === account.id"
+                  [disabled]="!!busyUserId()"
+                  (onClick)="approve(account)" />
+              }
+
+              @if (account.verificationStatus === 'Pending') {
+                <p-button
+                  label="Reject"
+                  icon="pi pi-times"
+                  severity="danger"
+                  size="small"
+                  [outlined]="true"
+                  [disabled]="!!busyUserId()"
+                  (onClick)="openReject(account)" />
+              }
+
+              @if (isSelf(account)) {
+                <span class="text-xs muted">Current session</span>
+              } @else {
+                <p-button
+                  [label]="account.isActive ? 'Deactivate' : 'Reactivate'"
+                  [icon]="account.isActive ? 'pi pi-user-minus' : 'pi pi-user-plus'"
+                  [severity]="account.isActive ? 'danger' : 'success'"
+                  size="small"
+                  [outlined]="true"
+                  [disabled]="!!busyUserId()"
+                  (onClick)="confirmToggleActive(account)" />
+              }
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td colspan="7">
+            <div class="accounts-empty">
+              <i class="pi pi-inbox" aria-hidden="true"></i>
+              <strong>No accounts match these filters</strong>
+              <span class="text-sm muted">
+                Try another verification status, role or search term.
+              </span>
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </div>
+</section>
+
+<p-dialog
+  [(visible)]="rejectVisible"
+  header="Reject KYC submission"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: 'min(560px, 96vw)' }"
+  [contentStyle]="{ 'max-height': '80vh', 'overflow-y': 'auto' }"
+  appendTo="body"
+  (onHide)="closeReject()">
+  @if (rejectTarget(); as account) {
+    <div class="reject-body">
+      <p class="text-sm muted reject-intro">
+        Rejecting <strong>{{ account.fullName }}</strong>
+        ({{ account.email }}). The applicant sees this reason on their verification screen and
+        can resubmit corrected KYC documents.
+      </p>
+
+      <div class="form-field">
+        <label for="rejectionReason">Rejection reason</label>
+        <textarea
+          id="rejectionReason"
+          pTextarea
+          rows="4"
+          maxlength="500"
+          [ngModel]="rejectReason()"
+          (ngModelChange)="rejectReason.set($event)"
+          placeholder="e.g. The FSSAI licence number does not match the uploaded certificate."></textarea>
+        <small class="field-hint">Required — a non-empty reason is enforced by the API.</small>
+        @if (rejectError(); as message) {
+          <small class="field-error" role="alert">{{ message }}</small>
+        }
+      </div>
+
+      <div class="form-actions">
+        <p-button
+          label="Cancel"
+          severity="secondary"
+          [text]="true"
+          type="button"
+          [disabled]="rejecting()"
+          (onClick)="closeReject()" />
+        <p-button
+          label="Reject submission"
+          icon="pi pi-times"
+          severity="danger"
+          type="button"
+          [loading]="rejecting()"
+          [disabled]="rejecting()"
+          (onClick)="confirmReject()" />
+      </div>
+    </div>
+  }
+</p-dialog>
+
+<p-confirmDialog />
+<app-kyc-preview-dialog />

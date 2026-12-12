@@ -1,0 +1,90 @@
+<p-dialog
+  [(visible)]="visible"
+  header="KYC document preview"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: 'min(920px, 96vw)' }"
+  [contentStyle]="{ 'max-height': '80vh', 'overflow-y': 'auto' }"
+  appendTo="body"
+  (onHide)="onHide()">
+  @if (document(); as document) {
+    <div class="kyc-preview">
+      <header class="kyc-preview__meta">
+        <div class="kyc-preview__identity">
+          <p class="text-xs muted kyc-preview__account">
+            {{ account()?.fullName }}
+          </p>
+          <h3 class="wrap-anywhere">{{ document.originalFileName }}</h3>
+          <p class="text-xs muted kyc-preview__facts">
+            {{ document.contentType }}
+            <span aria-hidden="true">·</span>
+            {{ formatBytes(document.fileSizeBytes) }}
+            <span aria-hidden="true">·</span>
+            Uploaded {{ document.uploadedAtUtc | date: 'dd MMM yyyy, HH:mm' }}
+          </p>
+        </div>
+
+        <p-button
+          label="Download File"
+          icon="pi pi-download"
+          severity="secondary"
+          [outlined]="true"
+          [disabled]="!objectUrl()"
+          (onClick)="download()" />
+      </header>
+
+      @if (loading()) {
+        <div class="kyc-state" aria-live="polite">
+          <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
+          <p class="text-sm muted">Fetching the private document with your admin session…</p>
+        </div>
+      } @else if (error()) {
+        <div class="kyc-state kyc-state--error" role="alert">
+          <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+          <p class="text-sm">{{ error() }}</p>
+          <p-button
+            label="Try again"
+            icon="pi pi-refresh"
+            severity="secondary"
+            [outlined]="true"
+            (onClick)="retry()" />
+        </div>
+      } @else {
+        @if (objectUrl(); as url) {
+          @if (isPdf()) {
+            <iframe
+              class="kyc-pdf-frame"
+              [src]="safeUrl()"
+              [title]="'Preview of ' + document.originalFileName"
+              referrerpolicy="no-referrer"></iframe>
+          } @else if (isImage()) {
+            <img
+              class="kyc-image"
+              [src]="url"
+              [alt]="'KYC document ' + document.originalFileName" />
+          } @else {
+            <div class="kyc-state">
+              <i class="pi pi-file" aria-hidden="true"></i>
+              <p class="text-sm muted">
+                This file type cannot be previewed inline. Use “Download File” to inspect it.
+              </p>
+            </div>
+          }
+        }
+      }
+
+      <footer class="kyc-preview__footer">
+        <span class="text-xs muted">
+          Served privately through the authenticated admin API. The preview URL is revoked when
+          this dialog closes.
+        </span>
+        <p-button
+          label="Close"
+          severity="secondary"
+          [text]="true"
+          (onClick)="close()" />
+      </footer>
+    </div>
+  }
+</p-dialog>

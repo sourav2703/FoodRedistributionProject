@@ -1,0 +1,204 @@
+<section class="audit">
+  <div class="audit-toolbar surface-card">
+    <div class="filter-field filter-field--grow">
+      <span class="filter-field__label">Search</span>
+      <span class="search-wrap">
+        <i class="pi pi-search" aria-hidden="true"></i>
+        <input
+          pInputText
+          type="search"
+          [ngModel]="searchTerm()"
+          (ngModelChange)="onSearchInput($event)"
+          placeholder="Search actor, action, entity or details"
+          autocomplete="off"
+          aria-label="Search the audit trail" />
+      </span>
+    </div>
+
+    <div class="filter-field">
+      <span class="filter-field__label">Action</span>
+      <p-select
+        [options]="actionOptions"
+        optionLabel="label"
+        optionValue="value"
+        [ngModel]="action()"
+        (ngModelChange)="onActionChange($event)"
+        ariaLabel="Filter by audit action" />
+    </div>
+
+    <div class="filter-field">
+      <span class="filter-field__label">Entity type</span>
+      <p-select
+        [options]="entityOptions"
+        optionLabel="label"
+        optionValue="value"
+        [ngModel]="entityType()"
+        (ngModelChange)="onEntityChange($event)"
+        ariaLabel="Filter by entity type" />
+    </div>
+
+    <p-button
+      label="Reset"
+      icon="pi pi-filter-slash"
+      severity="secondary"
+      [text]="true"
+      (onClick)="reset()" />
+  </div>
+
+  <div class="audit-meta row-between">
+    <p class="text-xs muted">
+      {{ totalCount() }} entries · newest first · read-only append-only trail
+    </p>
+    <span class="text-xs muted" aria-hidden="true">Search debounced 350 ms</span>
+  </div>
+
+  @if (error(); as message) {
+    <div class="audit-alert" role="alert">
+      <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+      <span>
+        <strong>Audit trail unavailable.</strong>
+        {{ message }}
+      </span>
+      <p-button
+        label="Retry"
+        icon="pi pi-refresh"
+        size="small"
+        [text]="true"
+        (onClick)="loadLogs()" />
+    </div>
+  }
+
+  <p class="table-hint text-xs muted">Swipe horizontally to see every column.</p>
+
+  <div class="audit-table surface-card surface-card--flush">
+    <p-table
+      #auditTable
+      [value]="logs()"
+      [lazy]="true"
+      [paginator]="true"
+      [rows]="pageSize()"
+      [first]="first()"
+      [totalRecords]="totalCount()"
+      [rowsPerPageOptions]="[10, 20, 50]"
+      [showCurrentPageReport]="true"
+      currentPageReportTemplate="Showing {first} to {last} of {totalRecords} entries"
+      [loading]="loading()"
+      dataKey="id"
+      [tableStyle]="{ 'min-width': '1020px' }"
+      (onLazyLoad)="onLazyLoad($event)">
+      <ng-template pTemplate="header">
+        <tr>
+          <th scope="col" class="expander-col">
+            <span class="text-xs muted">JSON</span>
+          </th>
+          <th scope="col">When (local)</th>
+          <th scope="col">Action</th>
+          <th scope="col">Actor</th>
+          <th scope="col">Entity</th>
+          <th scope="col">Details</th>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="body" let-log>
+        <tr>
+          <td class="expander-col">
+            <button
+              pButton
+              type="button"
+              pRowToggler
+              [text]="true"
+              [rounded]="true"
+              size="small"
+              severity="secondary"
+              icon="pi pi-chevron-down"
+              [attr.aria-label]="'Toggle details for audit entry ' + log.id"></button>
+          </td>
+
+          <td class="audit-when">
+            <span class="audit-when__date">
+              {{ log.createdAtUtc | date: 'dd MMM yyyy' }}
+            </span>
+            <span class="audit-when__time text-xs muted">
+              {{ log.createdAtUtc | date: 'HH:mm:ss' }}
+            </span>
+          </td>
+
+          <td>
+            <p-tag
+              [value]="actionLabel(log.action)"
+              [severity]="actionSeverity(log.action)"
+              [icon]="log.action === 'QualityAlert' ? 'pi pi-exclamation-triangle' : ''" />
+          </td>
+
+          <td>
+            <div class="audit-actor">
+              <p-tag
+                [value]="actorLabel(log.actorRole)"
+                [severity]="actorSeverity(log.actorRole)" />
+              @if (log.actorUserId) {
+                <span class="audit-actor__id" [attr.title]="log.actorUserId">
+                  {{ shortId(log.actorUserId) }}
+                </span>
+              } @else {
+                <span class="text-xs muted">Automated</span>
+              }
+              @if (log.ipAddress) {
+                <span class="text-xs muted audit-actor__ip" [attr.title]="log.ipAddress">
+                  {{ log.ipAddress }}
+                </span>
+              }
+            </div>
+          </td>
+
+          <td>
+            <div class="audit-entity">
+              <p-tag
+                [value]="log.entityType"
+                [severity]="entitySeverity(log.entityType)" />
+              <span class="audit-entity__id" [attr.title]="log.entityId">
+                {{ shortId(log.entityId) }}
+              </span>
+            </div>
+          </td>
+
+          <td>
+            <span class="audit-details-preview text-xs muted">
+              {{ detailsPreview(log.detailsJson) }}
+            </span>
+          </td>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="rowexpansion" let-log>
+        <tr>
+          <td colspan="6">
+            <div class="audit-expansion">
+              <header class="audit-expansion__head">
+                <span class="text-xs muted">
+                  Formatted detailsJson for entry #{{ log.id }} ·
+                  {{ log.entityType }} {{ log.entityId }}
+                </span>
+                <span class="text-xs muted">{{ log.createdAtUtc | date: 'dd MMM yyyy, HH:mm:ss' }}</span>
+              </header>
+              <pre class="audit-json">{{ formatDetails(log.detailsJson) }}</pre>
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td colspan="6">
+            <div class="audit-empty">
+              <i class="pi pi-search" aria-hidden="true"></i>
+              <strong>No audit entries match these filters</strong>
+              <span class="text-sm muted">
+                Adjust the action, entity type or search term, or reset the filters.
+              </span>
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </div>
+</section>

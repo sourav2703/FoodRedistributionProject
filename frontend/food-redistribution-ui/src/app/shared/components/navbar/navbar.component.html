@@ -14,6 +14,7 @@
           class="navbar__link"
           [routerLink]="link.route"
           routerLinkActive="navbar__link--active"
+          ariaCurrentWhenActive="page"
           [routerLinkActiveOptions]="{ exact: true }">
           <i [class]="link.icon" aria-hidden="true"></i>
           <span>{{ link.label }}</span>
@@ -79,6 +80,7 @@
           class="drawer__link"
           [routerLink]="link.route"
           routerLinkActive="drawer__link--active"
+          ariaCurrentWhenActive="page"
           [routerLinkActiveOptions]="{ exact: true }"
           (click)="closeDrawer()">
           <i [class]="link.icon" aria-hidden="true"></i>
@@ -91,6 +93,7 @@
           class="drawer__link"
           routerLink="/verification-status"
           routerLinkActive="drawer__link--active"
+          ariaCurrentWhenActive="page"
           (click)="closeDrawer()">
           <i class="pi pi-id-card" aria-hidden="true"></i>
           <span>Verification</span>

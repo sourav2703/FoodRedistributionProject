@@ -1,0 +1,75 @@
+<section class="container admin-page">
+  <header class="admin-header">
+    <div class="admin-header__identity">
+      <p class="text-xs muted admin-header__eyebrow">Platform governance · Kolkata</p>
+      <h1>Admin console</h1>
+      <p class="muted text-sm admin-header__welcome">
+        Signed in as <strong>{{ auth.currentUser()?.fullName }}</strong>
+      </p>
+      <div class="admin-header__badges">
+        <p-tag value="Administrator" severity="danger" icon="pi pi-shield" />
+        @if (analytics(); as data) {
+          <p-tag
+            [value]="data.pendingKycCount + ' KYC pending'"
+            [severity]="data.pendingKycCount > 0 ? 'warn' : 'success'"
+            icon="pi pi-id-card" />
+          @if (data.staleQualityFlagsCount > 0) {
+            <p-tag
+              [value]="data.staleQualityFlagsCount + ' stale alerts'"
+              severity="danger"
+              icon="pi pi-exclamation-triangle" />
+          }
+        }
+      </div>
+    </div>
+
+    <div class="admin-header__actions">
+      <p-button
+        label="Refresh"
+        icon="pi pi-refresh"
+        severity="secondary"
+        [outlined]="true"
+        [loading]="refreshing()"
+        (onClick)="refreshAll()" />
+    </div>
+  </header>
+
+  <p-tabs [(value)]="activeTab" [scrollable]="true" class="admin-tabs">
+    <p-tablist>
+      <p-tab value="analytics">
+        <i class="pi pi-chart-bar" aria-hidden="true"></i>
+        Waste Analytics
+      </p-tab>
+      <p-tab value="accounts">
+        <i class="pi pi-id-card" aria-hidden="true"></i>
+        KYC &amp; Accounts
+        <span class="tab-count">{{ analytics()?.pendingKycCount ?? 0 }}</span>
+      </p-tab>
+      <p-tab value="audit">
+        <i class="pi pi-history" aria-hidden="true"></i>
+        Audit Logs
+      </p-tab>
+    </p-tablist>
+
+    <p-tabpanels>
+      <p-tabpanel value="analytics">
+        <app-admin-analytics
+          [analytics]="analytics()"
+          [loading]="loadingAnalytics()"
+          [error]="analyticsError()"
+          (openPendingKyc)="openPendingKyc()" />
+      </p-tabpanel>
+
+      <p-tabpanel value="accounts">
+        <app-admin-accounts
+          [refreshTick]="refreshTick()"
+          [statusRequest]="accountsRequest()"
+          (changed)="onAccountsChanged()" />
+      </p-tabpanel>
+
+      <p-tabpanel value="audit">
+        <app-admin-audit-logs [refreshTick]="refreshTick()" />
+      </p-tabpanel>
+    </p-tabpanels>
+  </p-tabs>
+</section>
