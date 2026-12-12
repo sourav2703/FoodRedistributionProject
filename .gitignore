@@ -90,3 +90,6 @@ Thumbs.db
 Desktop.ini
 *.swp
 *~
+
+# Serilog rolling files
+backend/src/FoodRedistribution.API/logs/

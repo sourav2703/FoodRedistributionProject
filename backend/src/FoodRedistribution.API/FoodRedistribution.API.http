@@ -1,0 +1,6 @@
+@FoodRedistribution.API_HostAddress = http://localhost:5210
+
+GET {{FoodRedistribution.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
