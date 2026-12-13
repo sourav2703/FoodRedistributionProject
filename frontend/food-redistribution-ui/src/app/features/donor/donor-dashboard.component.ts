@@ -18,6 +18,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { TabsModule } from 'primeng/tabs';
 import { AuthService } from '../../core/auth/auth.service';
+import { assetUrl } from '../../core/http/api-url.util';
 import { problemMessage } from '../../core/http/problem-details.util';
 import {
   DonorListingDto,
@@ -396,6 +397,10 @@ export class DonorDashboardComponent implements OnDestroy {
     this.editingListing.set(null);
     this.repostListing.set(null);
     this.loadListings(true);
+  }
+
+  protected photoUrl(url: string | null): string | null {
+    return assetUrl(url);
   }
 
   protected categoryIcon(category: DonorListingDto['foodCategory']): string {

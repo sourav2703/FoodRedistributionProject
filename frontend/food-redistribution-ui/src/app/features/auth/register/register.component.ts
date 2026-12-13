@@ -1,8 +1,12 @@
 import {
+  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  ElementRef,
   OnDestroy,
   OnInit,
+  ViewChild,
   inject,
   signal
 } from '@angular/core';
@@ -13,15 +17,31 @@ import {
   ValidationErrors,
   Validators
 } from '@angular/forms';
+import { HttpClient } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { PasswordModule } from 'primeng/password';
+import {
+  Subject,
+  catchError,
+  debounceTime,
+  distinctUntilChanged,
+  map,
+  of,
+  switchMap
+} from 'rxjs';
+import * as L from 'leaflet';
 import { AuthService } from '../../../core/auth/auth.service';
 import { problemMessage, validationErrors } from '../../../core/http/problem-details.util';
 import { KYC_FILE_RULES, INDIA_DEFAULT_COORDINATES } from '../../../core/models/auth.models';
+import {
+  LocationSearchService,
+  LocationSuggestion
+} from '../../../core/services/location-search.service';
 
 type RegistrationRole = 'FoodDonor' | 'VerifiedNGO';
 
@@ -38,6 +58,7 @@ type RegisterFormValue = {
   ngoRegistrationNumber: string;
   distributingAgencyName: string;
   maxServingCapacity: number;
+  address: string;
   latitude: number;
   longitude: number;
 };
@@ -52,11 +73,14 @@ type RegisterControlName = keyof RegisterFormValue;
   templateUrl: './register.component.html',
   styleUrl: './register.component.css'
 })
-export class RegisterComponent implements OnInit, OnDestroy {
+export class RegisterComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly messages = inject(MessageService);
+  private readonly http = inject(HttpClient);
+  private readonly locationSearch = inject(LocationSearchService);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly india = INDIA_DEFAULT_COORDINATES;
   protected readonly maxFiles = KYC_FILE_RULES.maxDocumentCount;
@@ -73,7 +97,23 @@ export class RegisterComponent implements OnInit, OnDestroy {
   protected readonly otpSent = signal(false);
   protected readonly otpCooldown = signal(0);
   protected readonly otpError = signal<string | null>(null);
+
+  protected readonly searchingLocation = signal(false);
+  protected readonly locationSearchError = signal<string | null>(null);
+  protected readonly locationSuggestions = signal<LocationSuggestion[]>([]);
+  protected readonly gpsBusy = signal(false);
+  protected readonly addressPreview = signal('');
+  protected readonly coordinatesPreview = signal(
+    `${INDIA_DEFAULT_COORDINATES.latitude.toFixed(4)}, ${INDIA_DEFAULT_COORDINATES.longitude.toFixed(4)}`
+  );
+
   private cooldownTimer: ReturnType<typeof setInterval> | null = null;
+  private readonly searchTerms = new Subject<string>();
+  private readonly reverseTerms = new Subject<{ latitude: number; longitude: number }>();
+  private map: L.Map | null = null;
+  private marker: L.Marker | null = null;
+
+  @ViewChild('locationMapHost') private locationMapHost?: ElementRef<HTMLDivElement>;
 
   protected readonly form = this.fb.nonNullable.group(
     {
@@ -98,8 +138,9 @@ export class RegisterComponent implements OnInit, OnDestroy {
       ngoRegistrationNumber: ['', [Validators.maxLength(50)]],
       distributingAgencyName: ['', [Validators.maxLength(200)]],
       maxServingCapacity: [100, [Validators.min(1)]],
-      latitude: [INDIA_DEFAULT_COORDINATES.latitude, [Validators.min(-90), Validators.max(90)]],
-      longitude: [INDIA_DEFAULT_COORDINATES.longitude, [Validators.min(-180), Validators.max(180)]]
+      address: ['', [Validators.maxLength(500)]],
+      latitude: [INDIA_DEFAULT_COORDINATES.latitude as number, [Validators.min(-90), Validators.max(90)]],
+      longitude: [INDIA_DEFAULT_COORDINATES.longitude as number, [Validators.min(-180), Validators.max(180)]]
     },
     { validators: this.passwordsMatch }
   );
@@ -116,10 +157,245 @@ export class RegisterComponent implements OnInit, OnDestroy {
         this.form.controls.emailOtpCode.reset();
       }
     });
+
+    this.searchTerms
+      .pipe(
+        debounceTime(350),
+        distinctUntilChanged(),
+        switchMap((term) =>
+          this.locationSearch.search(term).pipe(
+            catchError(() => {
+              this.locationSearchError.set(
+                'Address search is unavailable. Use GPS or click the map instead.'
+              );
+              return of([] as LocationSuggestion[]);
+            })
+          )
+        ),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((results) => {
+        this.searchingLocation.set(false);
+        this.locationSuggestions.set(results);
+      });
+
+    this.reverseTerms
+      .pipe(
+        debounceTime(400),
+        distinctUntilChanged(
+          (previous, current) =>
+            previous.latitude === current.latitude &&
+            previous.longitude === current.longitude
+        ),
+        switchMap((position) =>
+          this.reverseGeocode(position.latitude, position.longitude).pipe(
+            catchError(() => of(null))
+          )
+        ),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((address) => {
+        const position = this.coordinatesPreview();
+        this.setAddress(
+          address ??
+            `Pinned location (${position})`
+        );
+      });
+  }
+
+  ngAfterViewInit(): void {
+    window.setTimeout(() => this.initLocationMap(), 120);
   }
 
   ngOnDestroy(): void {
     this.stopCooldown();
+    this.destroyMap();
+  }
+
+  protected onLocationSearch(event: Event): void {
+    const value = (event.target as HTMLInputElement).value.trim();
+    this.locationSearchError.set(null);
+    this.searchingLocation.set(value.length >= 3);
+    this.searchTerms.next(value);
+  }
+
+  protected selectLocationSuggestion(suggestion: LocationSuggestion): void {
+    this.locationSuggestions.set([]);
+    this.searchingLocation.set(false);
+    this.applyLocation(suggestion.latitude, suggestion.longitude, suggestion.address, 15);
+  }
+
+  protected useMyGps(): void {
+    if (!('geolocation' in navigator)) {
+      this.messages.add({
+        severity: 'error',
+        summary: 'GPS unavailable',
+        detail: 'This browser cannot access your location. Search your area or click the map.',
+        life: 6000
+      });
+      return;
+    }
+
+    if (this.gpsBusy()) {
+      return;
+    }
+
+    this.gpsBusy.set(true);
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        this.gpsBusy.set(false);
+        const latitude = Number(position.coords.latitude.toFixed(6));
+        const longitude = Number(position.coords.longitude.toFixed(6));
+        this.applyLocation(latitude, longitude, null, 16);
+        this.messages.add({
+          severity: 'success',
+          summary: 'Location captured',
+          detail: `Pin placed within about ${Math.round(position.coords.accuracy)} m of your position.`,
+          life: 5000
+        });
+      },
+      () => {
+        this.gpsBusy.set(false);
+        this.messages.add({
+          severity: 'error',
+          summary: 'GPS permission denied',
+          detail: 'Search your area or click the map to place the pin manually.',
+          life: 6500
+        });
+      },
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 }
+    );
+  }
+
+  protected coordinatesLabel(): string {
+    return this.coordinatesPreview();
+  }
+
+  private applyLocation(
+    latitude: number,
+    longitude: number,
+    address: string | null,
+    zoom?: number
+  ): void {
+    const roundedLatitude = Number(latitude.toFixed(6));
+    const roundedLongitude = Number(longitude.toFixed(6));
+
+    this.form.patchValue({
+      latitude: roundedLatitude,
+      longitude: roundedLongitude
+    });
+    this.form.controls.latitude.markAsDirty();
+    this.form.controls.longitude.markAsDirty();
+    this.coordinatesPreview.set(
+      `${roundedLatitude.toFixed(4)}, ${roundedLongitude.toFixed(4)}`
+    );
+
+    this.marker?.setLatLng([roundedLatitude, roundedLongitude]);
+
+    if (zoom !== undefined) {
+      this.map?.setView([roundedLatitude, roundedLongitude], zoom);
+    }
+
+    if (address) {
+      this.locationSearchError.set(null);
+      this.setAddress(address);
+    } else {
+      this.addressPreview.set('Locating address…');
+      this.reverseTerms.next({ latitude: roundedLatitude, longitude: roundedLongitude });
+    }
+  }
+
+  private setAddress(address: string): void {
+    const value = address.trim().slice(0, 500);
+    this.form.controls.address.setValue(value);
+    this.form.controls.address.markAsDirty();
+    this.addressPreview.set(value);
+  }
+
+  private reverseGeocode(latitude: number, longitude: number) {
+    return this.http
+      .get<{ display_name?: string }>('https://nominatim.openstreetmap.org/reverse', {
+        params: {
+          format: 'jsonv2',
+          lat: String(latitude),
+          lon: String(longitude),
+          zoom: '18',
+          addressdetails: '1'
+        }
+      })
+      .pipe(map((response) => response.display_name ?? null));
+  }
+
+  private initLocationMap(): void {
+    const host = this.locationMapHost?.nativeElement;
+
+    if (!host) {
+      return;
+    }
+
+    this.destroyMap();
+
+    const latitude = this.form.controls.latitude.value;
+    const longitude = this.form.controls.longitude.value;
+    const atCountryCentre =
+      Math.abs(latitude - INDIA_DEFAULT_COORDINATES.latitude) < 0.01 &&
+      Math.abs(longitude - INDIA_DEFAULT_COORDINATES.longitude) < 0.01;
+
+    const map = L.map(host, {
+      center: [latitude, longitude],
+      zoom: atCountryCentre ? 5 : 13,
+      zoomControl: true
+    });
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    const marker = L.marker([latitude, longitude], {
+      icon: this.pinIcon(),
+      draggable: true
+    }).addTo(map);
+
+    marker.on('dragend', () => {
+      const position = marker.getLatLng();
+      this.applyLocation(position.lat, position.lng, null);
+    });
+
+    map.on('click', (event: L.LeafletMouseEvent) => {
+      marker.setLatLng(event.latlng);
+      this.applyLocation(event.latlng.lat, event.latlng.lng, null);
+    });
+
+    this.map = map;
+    this.marker = marker;
+
+    // The registration card is tall; re-measure after layout settles so tiles never stay grey.
+    window.setTimeout(() => map.invalidateSize(), 80);
+    window.setTimeout(() => map.invalidateSize(), 320);
+  }
+
+  private destroyMap(): void {
+    this.map?.remove();
+    this.map = null;
+    this.marker = null;
+  }
+
+  private pinIcon(): L.DivIcon {
+    const svg = `
+      <svg xmlns="http://www.w3.org/2000/svg" width="32" height="44" viewBox="0 0 32 44" fill="none">
+        <path d="M16 42.5s12.5-15.7 12.5-25A12.5 12.5 0 1 0 3.5 17.5c0 9.3 12.5 25 12.5 25Z"
+              fill="#059669" stroke="#047857" stroke-width="1.5"/>
+        <circle cx="16" cy="16.5" r="5" fill="#ecfdf5"/>
+      </svg>`;
+
+    return L.divIcon({
+      className: 'register-map__pin',
+      html: svg,
+      iconSize: [32, 44],
+      iconAnchor: [16, 42]
+    });
   }
 
   protected sendRegisterOtp(): void {

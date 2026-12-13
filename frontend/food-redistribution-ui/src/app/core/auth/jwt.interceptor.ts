@@ -2,6 +2,7 @@ import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, catchError, finalize, shareReplay, switchMap, throwError } from 'rxjs';
+import { withApiBase } from '../http/api-url.util';
 import { AuthResponse } from '../models/auth.models';
 import { AuthService } from './auth.service';
 
@@ -26,22 +27,25 @@ export const jwtInterceptor: HttpInterceptorFn = (request, next) => {
   const auth = inject(AuthService);
   const router = inject(Router);
 
-  if (!isApiRequest(request.url)) {
+  const resolvedUrl = withApiBase(request.url);
+
+  if (!isApiRequest(resolvedUrl)) {
     return next(request);
   }
 
+  const baseRequest = resolvedUrl === request.url ? request : request.clone({ url: resolvedUrl });
   const token = auth.accessToken();
   const outbound =
-    token && !isAnonymousEndpoint(request.url)
-      ? request.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
-      : request;
+    token && !isAnonymousEndpoint(resolvedUrl)
+      ? baseRequest.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
+      : baseRequest;
 
   return next(outbound).pipe(
     catchError((error: unknown) => {
       if (
         !(error instanceof HttpErrorResponse) ||
         error.status !== 401 ||
-        isAnonymousEndpoint(request.url) ||
+        isAnonymousEndpoint(resolvedUrl) ||
         !auth.refreshToken()
       ) {
         return throwError(() => error);
@@ -64,7 +68,7 @@ export const jwtInterceptor: HttpInterceptorFn = (request, next) => {
         }),
         switchMap(() => {
           const renewed = auth.accessToken();
-          const retried = request.clone({
+          const retried = baseRequest.clone({
             setHeaders: renewed ? { Authorization: `Bearer ${renewed}` } : {}
           });
           return next(retried);

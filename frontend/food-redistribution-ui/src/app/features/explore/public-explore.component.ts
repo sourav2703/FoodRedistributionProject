@@ -17,6 +17,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import * as L from 'leaflet';
 import { AuthService } from '../../core/auth/auth.service';
+import { assetUrl } from '../../core/http/api-url.util';
 import { problemMessage } from '../../core/http/problem-details.util';
 import { INDIA_DEFAULT_COORDINATES } from '../../core/models/auth.models';
 import {
@@ -216,6 +217,10 @@ export class PublicExploreComponent implements AfterViewInit, OnDestroy {
 
   protected categoryLabel(category: FoodCategory): string {
     return FOOD_CATEGORY_LABELS[category];
+  }
+
+  protected photoUrl(url: string | null): string | null {
+    return assetUrl(url);
   }
 
   protected categoryIcon(category: FoodCategory): string {

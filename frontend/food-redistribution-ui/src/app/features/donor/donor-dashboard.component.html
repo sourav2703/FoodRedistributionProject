@@ -203,7 +203,7 @@
                 @if (listing.photoUrl) {
                   <img
                     class="batch-card__photo"
-                    [src]="listing.photoUrl"
+                    [src]="photoUrl(listing.photoUrl)"
                     [alt]="'Food photo for ' + listing.title"
                     loading="lazy" />
                 } @else {

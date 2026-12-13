@@ -149,10 +149,43 @@ try
         });
     });
 
+    // Local development plus any explicitly configured deployment origins (Cors:AllowedOrigins)
+    // and Vercel preview/production domains. SetIsOriginAllowed keeps AllowCredentials valid for
+    // SignalR, which AllowAnyOrigin would not.
+    var allowedOrigins = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "http://localhost:4200"
+    };
+
+    foreach (var origin in builder.Configuration
+                 .GetSection("Cors:AllowedOrigins")
+                 .GetChildren()
+                 .Select(child => child.Value)
+                 .Where(value => !string.IsNullOrWhiteSpace(value)))
+    {
+        allowedOrigins.Add(origin!.Trim().TrimEnd('/'));
+    }
+
     builder.Services.AddCors(options =>
     {
         options.AddPolicy("AngularClient", policy => policy
-            .WithOrigins("http://localhost:4200")
+            .SetIsOriginAllowed(origin =>
+            {
+                if (string.IsNullOrWhiteSpace(origin))
+                {
+                    return false;
+                }
+
+                if (allowedOrigins.Contains(origin.TrimEnd('/')))
+                {
+                    return true;
+                }
+
+                return Uri.TryCreate(origin, UriKind.Absolute, out var uri)
+                       && uri.Scheme == Uri.UriSchemeHttps
+                       && (uri.Host.Equals("vercel.app", StringComparison.OrdinalIgnoreCase)
+                           || uri.Host.EndsWith(".vercel.app", StringComparison.OrdinalIgnoreCase));
+            })
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials());
@@ -215,7 +248,9 @@ try
 
     var app = builder.Build();
 
-    if (app.Environment.IsDevelopment())
+    // Apply migrations and provision the default Admin on every real host (Development,
+    // Production and Staging). The Testing host uses EF InMemory and keeps its own setup.
+    if (!app.Environment.IsEnvironment("Testing"))
     {
         using var scope = app.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();

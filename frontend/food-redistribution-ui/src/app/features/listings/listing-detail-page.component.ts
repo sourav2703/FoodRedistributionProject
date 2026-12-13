@@ -16,6 +16,7 @@ import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { TagModule } from 'primeng/tag';
 import { AuthService } from '../../core/auth/auth.service';
+import { assetUrl } from '../../core/http/api-url.util';
 import { problemMessage } from '../../core/http/problem-details.util';
 import {
   DonorReservationDto,
@@ -220,6 +221,10 @@ export class ListingDetailPageComponent {
 
   protected storageLabel(storage: StorageCondition): string {
     return STORAGE_CONDITION_OPTIONS.find((option) => option.value === storage)?.label ?? storage;
+  }
+
+  protected photoUrl(url: string | null): string | null {
+    return assetUrl(url);
   }
 
   protected categoryIcon(category: ListingDetailDto['foodCategory']): string {

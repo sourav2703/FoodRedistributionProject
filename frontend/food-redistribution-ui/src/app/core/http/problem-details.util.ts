@@ -26,7 +26,7 @@ export function problemMessage(error: unknown, fallback = 'Something went wrong.
 
   if (error instanceof HttpErrorResponse) {
     if (error.status === 0) {
-      return 'Cannot reach the API. Is the backend running on http://localhost:5163?';
+      return 'Cannot reach the API. Check your connection and try again.';
     }
     return error.message || fallback;
   }

@@ -59,7 +59,7 @@
         @if (detail.photoUrl) {
           <figure class="detail-banner surface-card surface-card--flush">
             <img
-              [src]="detail.photoUrl"
+              [src]="photoUrl(detail.photoUrl)"
               [alt]="'Food photo for ' + detail.title"
               loading="eager" />
           </figure>

@@ -249,36 +249,74 @@
         <h2 class="form-section-title">India base location</h2>
         <div class="location-note">
           <i class="pi pi-map-marker" aria-hidden="true"></i>
-          <span>India. Coordinates default to the national centre and can be refined now.</span>
+          <span>
+            Search your area, use GPS, or tap the map. Latitude and longitude are filled
+            automatically — no raw coordinates needed.
+          </span>
         </div>
-        <div class="form-grid form-grid--two">
-          <div class="form-field">
-            <label for="latitude">Latitude</label>
-            <input
-              pInputText
-              id="latitude"
-              type="number"
-              step="0.0001"
-              formControlName="latitude"
-              [attr.aria-invalid]="isInvalid('latitude')" />
-            @if (fieldError('latitude'); as message) {
-              <span class="field-error">{{ message }}</span>
-            }
+
+        <div class="form-field">
+          <label for="locationSearch">Search your area / city / pincode</label>
+          <div class="location-search-row">
+            <span class="search-wrap location-search">
+              <i class="pi pi-search" aria-hidden="true"></i>
+              <input
+                pInputText
+                id="locationSearch"
+                type="search"
+                placeholder="e.g. Salt Lake, Kolkata or 700091"
+                autocomplete="off"
+                aria-label="Search for your area, city or pincode"
+                (input)="onLocationSearch($event)"
+                (keydown.enter)="$event.preventDefault()" />
+            </span>
+            <p-button
+              label="Use My GPS"
+              icon="pi pi-crosshairs"
+              severity="secondary"
+              [outlined]="true"
+              type="button"
+              [loading]="gpsBusy()"
+              (onClick)="useMyGps()" />
           </div>
 
-          <div class="form-field">
-            <label for="longitude">Longitude</label>
-            <input
-              pInputText
-              id="longitude"
-              type="number"
-              step="0.0001"
-              formControlName="longitude"
-              [attr.aria-invalid]="isInvalid('longitude')" />
-            @if (fieldError('longitude'); as message) {
-              <span class="field-error">{{ message }}</span>
-            }
-          </div>
+          @if (searchingLocation()) {
+            <span class="text-xs muted">Searching Indian addresses…</span>
+          }
+
+          @if (locationSearchError(); as message) {
+            <span class="field-error">{{ message }}</span>
+          }
+
+          @if (locationSuggestions().length) {
+            <ul class="location-suggestions">
+              @for (suggestion of locationSuggestions(); track suggestion.id) {
+                <li>
+                  <button type="button" (click)="selectLocationSuggestion(suggestion)">
+                    <i class="pi pi-map-marker" aria-hidden="true"></i>
+                    <span>{{ suggestion.label }}</span>
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+
+        <div class="form-field location-map-field">
+          <label>Base location pin</label>
+          <div
+            #locationMapHost
+            class="register-map"
+            role="application"
+            aria-label="Base location map. Click or drag the pin to set your coordinates."></div>
+          <p class="location-summary text-xs muted">
+            <i class="pi pi-map-marker" aria-hidden="true"></i>
+            <span>
+              Selected:
+              <strong>{{ addressPreview() || 'National centre — search or place the pin' }}</strong>
+              ({{ coordinatesLabel() }})
+            </span>
+          </p>
         </div>
 
         <h2 class="form-section-title">KYC documents</h2>

@@ -20,6 +20,7 @@ import { ProgressBarModule } from 'primeng/progressbar';
 import { SelectModule } from 'primeng/select';
 import { TabsModule } from 'primeng/tabs';
 import { AuthService } from '../../core/auth/auth.service';
+import { assetUrl } from '../../core/http/api-url.util';
 import { problemMessage } from '../../core/http/problem-details.util';
 import { INDIA_DEFAULT_COORDINATES } from '../../core/models/auth.models';
 import {
@@ -463,6 +464,10 @@ export class NgoDashboardComponent implements OnDestroy {
 
   protected reservedServings(listing: LiveListingDto): number {
     return Math.max(0, listing.totalServings - listing.remainingServings);
+  }
+
+  protected photoUrl(url: string | null): string | null {
+    return assetUrl(url);
   }
 
   protected categoryIcon(category: LiveListingDto['foodCategory']): string {

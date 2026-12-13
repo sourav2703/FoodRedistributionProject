@@ -32,6 +32,7 @@ import { TextareaModule } from 'primeng/textarea';
 import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap } from 'rxjs';
 import * as L from 'leaflet';
 import { AuthService } from '../../../core/auth/auth.service';
+import { assetUrl } from '../../../core/http/api-url.util';
 import { problemMessage, validationErrors } from '../../../core/http/problem-details.util';
 import { INDIA_DEFAULT_COORDINATES } from '../../../core/models/auth.models';
 import {
@@ -238,7 +239,7 @@ export class PostBatchDialogComponent implements OnDestroy {
 
     this.clearPhoto();
     if (editing?.photoUrl) {
-      this.photoPreview.set(editing.photoUrl);
+      this.photoPreview.set(assetUrl(editing.photoUrl));
     }
 
     window.setTimeout(() => this.initMap(), 120);
