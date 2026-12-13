@@ -71,6 +71,49 @@ namespace FoodRedistribution.Infrastructure.Persistence.Migrations
                     b.ToTable("AuditLogs", (string)null);
                 });
 
+            modelBuilder.Entity("FoodRedistribution.Domain.Entities.ClaimChatMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClaimId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("SenderName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("SenderRole")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<Guid>("SenderUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("SentAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClaimId", "SentAtUtc");
+
+                    b.ToTable("ClaimChatMessages", (string)null);
+                });
+
             modelBuilder.Entity("FoodRedistribution.Domain.Entities.FoodListing", b =>
                 {
                     b.Property<Guid>("Id")
@@ -158,6 +201,49 @@ namespace FoodRedistribution.Infrastructure.Persistence.Migrations
                     b.ToTable("FoodListings", (string)null);
                 });
 
+            modelBuilder.Entity("FoodRedistribution.Domain.Entities.HandoverRating", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClaimId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("FromUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Stars")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Tags")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<Guid>("ToUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClaimId", "FromUserId")
+                        .IsUnique();
+
+                    b.HasIndex("ToUserId", "CreatedAtUtc");
+
+                    b.ToTable("HandoverRatings", (string)null);
+                });
+
             modelBuilder.Entity("FoodRedistribution.Domain.Entities.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -232,16 +318,35 @@ namespace FoodRedistribution.Infrastructure.Persistence.Migrations
                     b.Property<bool?>("FreshnessVerified")
                         .HasColumnType("bit");
 
+                    b.Property<double?>("LastKnownLat")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("LastKnownLng")
+                        .HasColumnType("float");
+
                     b.Property<Guid>("ListingId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("LocationUpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<Guid>("NgoId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("OnTheWayAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("PickedUpAtUtc")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("PickupOtpCode")
                         .IsRequired()
                         .HasMaxLength(6)
                         .HasColumnType("nvarchar(6)");
+
+                    b.Property<string>("PickupProofPhotoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<string>("QualityRemarks")
                         .HasMaxLength(1000)
@@ -254,6 +359,21 @@ namespace FoodRedistribution.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime?>("UpdatedAtUtc")
                         .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("VolunteerAssignedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("VolunteerName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("VolunteerPhone")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("VolunteerVehicleNo")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.HasKey("Id");
 
@@ -412,6 +532,17 @@ namespace FoodRedistribution.Infrastructure.Persistence.Migrations
                     b.ToTable("VerificationDocuments", (string)null);
                 });
 
+            modelBuilder.Entity("FoodRedistribution.Domain.Entities.ClaimChatMessage", b =>
+                {
+                    b.HasOne("FoodRedistribution.Domain.Entities.Reservation", "Claim")
+                        .WithMany()
+                        .HasForeignKey("ClaimId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Claim");
+                });
+
             modelBuilder.Entity("FoodRedistribution.Domain.Entities.FoodListing", b =>
                 {
                     b.HasOne("FoodRedistribution.Domain.Entities.User", "Donor")
@@ -421,6 +552,17 @@ namespace FoodRedistribution.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Donor");
+                });
+
+            modelBuilder.Entity("FoodRedistribution.Domain.Entities.HandoverRating", b =>
+                {
+                    b.HasOne("FoodRedistribution.Domain.Entities.Reservation", "Claim")
+                        .WithMany()
+                        .HasForeignKey("ClaimId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Claim");
                 });
 
             modelBuilder.Entity("FoodRedistribution.Domain.Entities.RefreshToken", b =>

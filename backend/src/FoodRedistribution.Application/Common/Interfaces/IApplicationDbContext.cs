@@ -9,6 +9,8 @@ public interface IApplicationDbContext
     DbSet<VerificationDocument> VerificationDocuments { get; }
     DbSet<FoodListing> FoodListings { get; }
     DbSet<Reservation> Reservations { get; }
+    DbSet<ClaimChatMessage> ClaimChatMessages { get; }
+    DbSet<HandoverRating> HandoverRatings { get; }
     DbSet<RefreshToken> RefreshTokens { get; }
     DbSet<AuditLog> AuditLogs { get; }
 

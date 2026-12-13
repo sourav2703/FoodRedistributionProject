@@ -1,6 +1,7 @@
 using FluentValidation;
 using FoodRedistribution.Application.Features.Admin;
 using FoodRedistribution.Application.Features.Auth;
+using FoodRedistribution.Application.Features.Claims;
 using FoodRedistribution.Application.Features.Listings;
 using FoodRedistribution.Application.Features.Reservations;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +21,7 @@ public static class DependencyInjection
         services.AddScoped<AdminListingService>();
         services.AddScoped<ListingService>();
         services.AddScoped<ReservationService>();
+        services.AddScoped<ClaimTrackingService>();
         services.AddScoped<ListingExpirySweeper>();
 
         return services;

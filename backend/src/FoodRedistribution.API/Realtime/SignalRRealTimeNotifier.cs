@@ -1,5 +1,6 @@
 using FoodRedistribution.API.Hubs;
 using FoodRedistribution.Application.Common.Interfaces;
+using FoodRedistribution.Application.DTOs.Claims;
 using FoodRedistribution.Application.DTOs.Realtime;
 using Microsoft.AspNetCore.SignalR;
 
@@ -62,4 +63,12 @@ public sealed class SignalRRealTimeNotifier : IRealTimeNotifier
             _hub.Clients
                 .Group(FoodDispatchHub.VerifiedNgosGroup)
                 .SendAsync("QualityAlertLogged", payload, cancellationToken));
+
+    public Task NotifyClaimStatusUpdated(
+        ClaimStatusUpdatedEvent payload,
+        Guid claimId,
+        CancellationToken cancellationToken = default) =>
+        _hub.Clients
+            .Group(FoodDispatchHub.ClaimGroup(claimId))
+            .SendAsync("ClaimStatusUpdated", payload, cancellationToken);
 }

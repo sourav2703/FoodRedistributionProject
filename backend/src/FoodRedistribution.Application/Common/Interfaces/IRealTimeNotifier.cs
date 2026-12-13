@@ -1,3 +1,4 @@
+using FoodRedistribution.Application.DTOs.Claims;
 using FoodRedistribution.Application.DTOs.Realtime;
 
 namespace FoodRedistribution.Application.Common.Interfaces;
@@ -24,5 +25,10 @@ public interface IRealTimeNotifier
 
     Task NotifyQualityAlertLogged(
         QualityAlertLoggedEvent payload,
+        CancellationToken cancellationToken = default);
+
+    Task NotifyClaimStatusUpdated(
+        ClaimStatusUpdatedEvent payload,
+        Guid claimId,
         CancellationToken cancellationToken = default);
 }

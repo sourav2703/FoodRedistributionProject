@@ -37,4 +37,14 @@ public sealed record DonorReservationDto(
     bool? FreshnessVerified,
     string? QualityRemarks,
     DateTime ClaimedAtUtc,
-    DateTime? CompletedAtUtc);
+    DateTime? CompletedAtUtc,
+    string? VolunteerName,
+    string? VolunteerPhone,
+    string? VolunteerVehicleNo,
+    DateTime? VolunteerAssignedAtUtc,
+    DateTime? OnTheWayAtUtc,
+    DateTime? PickedUpAtUtc,
+    string? PickupProofPhotoUrl,
+    double? LastKnownLat,
+    double? LastKnownLng,
+    DateTime? LocationUpdatedAtUtc);

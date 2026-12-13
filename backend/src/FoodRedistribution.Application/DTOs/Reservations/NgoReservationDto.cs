@@ -33,4 +33,14 @@ public sealed record NgoReservationDto(
     int ListingTotalServings,
     int ListingRemainingServings,
     bool ListingHygieneConfirmed,
-    decimal DonorHygieneScore);
+    decimal DonorHygieneScore,
+    string? VolunteerName,
+    string? VolunteerPhone,
+    string? VolunteerVehicleNo,
+    DateTime? VolunteerAssignedAtUtc,
+    DateTime? OnTheWayAtUtc,
+    DateTime? PickedUpAtUtc,
+    string? PickupProofPhotoUrl,
+    double? LastKnownLat,
+    double? LastKnownLng,
+    DateTime? LocationUpdatedAtUtc);

@@ -45,6 +45,13 @@ public static class DependencyInjection
                 Path.Combine(environment.ContentRootPath, "App_Data", "listing-photos"));
         });
 
+        services.AddSingleton<IPickupProofStorage>(sp =>
+        {
+            var environment = sp.GetRequiredService<IHostEnvironment>();
+            return new LocalPickupProofStorage(
+                Path.Combine(environment.ContentRootPath, "wwwroot", "uploads", "proofs"));
+        });
+
         return services;
     }
 }

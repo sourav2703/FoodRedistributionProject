@@ -16,6 +16,8 @@ public class AppDbContext : DbContext, IApplicationDbContext
     public DbSet<VerificationDocument> VerificationDocuments => Set<VerificationDocument>();
     public DbSet<FoodListing> FoodListings => Set<FoodListing>();
     public DbSet<Reservation> Reservations => Set<Reservation>();
+    public DbSet<ClaimChatMessage> ClaimChatMessages => Set<ClaimChatMessage>();
+    public DbSet<HandoverRating> HandoverRatings => Set<HandoverRating>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 

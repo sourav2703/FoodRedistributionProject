@@ -47,6 +47,9 @@ internal sealed class RecordingRealTimeNotifier : IRealTimeNotifier
 
     public List<QualityAlertLoggedEvent> QualityAlerts { get; } = new();
 
+    public List<FoodRedistribution.Application.DTOs.Claims.ClaimStatusUpdatedEvent>
+        ClaimStatusUpdates { get; } = new();
+
     public Task NotifyNewListingAvailable(
         NewListingAvailableEvent payload,
         CancellationToken cancellationToken = default)
@@ -78,6 +81,15 @@ internal sealed class RecordingRealTimeNotifier : IRealTimeNotifier
         CancellationToken cancellationToken = default)
     {
         QualityAlerts.Add(payload);
+        return Task.CompletedTask;
+    }
+
+    public Task NotifyClaimStatusUpdated(
+        FoodRedistribution.Application.DTOs.Claims.ClaimStatusUpdatedEvent payload,
+        Guid claimId,
+        CancellationToken cancellationToken = default)
+    {
+        ClaimStatusUpdates.Add(payload);
         return Task.CompletedTask;
     }
 }

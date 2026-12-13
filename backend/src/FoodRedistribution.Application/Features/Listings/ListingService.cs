@@ -762,7 +762,20 @@ public class ListingService
             reservation.FreshnessVerified,
             reservation.QualityRemarks,
             reservation.ClaimedAtUtc,
-            reservation.CompletedAtUtc);
+            reservation.CompletedAtUtc,
+            reservation.VolunteerName ?? reservation.AssignedVolunteerName,
+            reservation.VolunteerPhone,
+            reservation.VolunteerVehicleNo,
+            reservation.VolunteerAssignedAtUtc,
+            reservation.OnTheWayAtUtc,
+            reservation.PickedUpAtUtc
+                ?? (reservation.Status == ReservationStatus.PickedUp
+                    ? reservation.CompletedAtUtc
+                    : null),
+            reservation.PickupProofPhotoUrl,
+            reservation.LastKnownLat,
+            reservation.LastKnownLng,
+            reservation.LocationUpdatedAtUtc);
 
     private static DateTime NormalizeUtc(DateTime value) =>
         value.Kind switch

@@ -39,6 +39,15 @@ try
 
     builder.Host.UseSerilog();
 
+    // Create the public proof folder before the host resolves WebRootPath, so UseStaticFiles
+    // always serves wwwroot/uploads/proofs even on a fresh deployment or machine.
+    Directory.CreateDirectory(
+        Path.Combine(
+            builder.Environment.ContentRootPath,
+            "wwwroot",
+            "uploads",
+            "proofs"));
+
     builder.Services.AddApplication();
     builder.Services.AddMemoryCache();
     builder.Services.AddInfrastructure(builder.Configuration);
@@ -261,6 +270,9 @@ try
     app.UseMiddleware<GlobalExceptionHandlingMiddleware>();
 
     app.UseSerilogRequestLogging();
+
+    // Serves pickup-proof photos from wwwroot/uploads/proofs in every environment.
+    app.UseStaticFiles();
 
     // Swagger is a development aid; the integration tests run under the "Testing" environment.
     if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))

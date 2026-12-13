@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using FoodRedistribution.Application.Common.Auditing;
 using FoodRedistribution.Application.Common.Interfaces;
+using FoodRedistribution.Application.DTOs.Claims;
 using FoodRedistribution.Application.DTOs.Listings;
 using FoodRedistribution.Application.DTOs.Realtime;
 using FoodRedistribution.Application.DTOs.Reservations;
@@ -125,6 +126,8 @@ public class ReservationService
                     NgoId = ngo.Id,
                     ClaimedServings = request.RequestedServings,
                     AssignedVolunteerName = request.AssignedVolunteerName.Trim(),
+                    VolunteerName = request.AssignedVolunteerName.Trim(),
+                    VolunteerAssignedAtUtc = now,
                     PickupOtpCode = _otpGenerator.Generate(),
                     Status = ReservationStatus.Reserved,
                     ClaimedAtUtc = now,
@@ -244,6 +247,7 @@ public class ReservationService
                     reservation.QualityRemarks = string.IsNullOrWhiteSpace(request.QualityRemarks)
                         ? null
                         : request.QualityRemarks.Trim();
+                    reservation.PickedUpAtUtc = now;
                     reservation.CompletedAtUtc = now;
                     reservation.UpdatedAtUtc = now;
 
@@ -334,6 +338,21 @@ public class ReservationService
         }
 
         await _notifier.NotifyListingUpdated(MapListingUpdate(listing), listing.DonorId, cancellationToken);
+
+        await _notifier.NotifyClaimStatusUpdated(
+            new ClaimStatusUpdatedEvent(
+                result.Id,
+                listing.Id,
+                result.Status,
+                result.VolunteerName,
+                result.VolunteerPhone,
+                result.VolunteerVehicleNo,
+                result.VolunteerAssignedAtUtc,
+                result.OnTheWayAtUtc,
+                result.PickedUpAtUtc,
+                result.PickupProofPhotoUrl),
+            reservationId,
+            cancellationToken);
 
         if (stale)
         {
@@ -574,7 +593,7 @@ public class ReservationService
     private static ListingUpdatedEvent MapListingUpdate(FoodListing listing) =>
         new(listing.Id, listing.RemainingServings, listing.Status, listing.ExpiresAtUtc);
 
-    private static NgoReservationDto MapNgoReservation(
+    internal static NgoReservationDto MapNgoReservation(
         Reservation reservation,
         FoodListing listing,
         User ngo) =>
@@ -605,5 +624,18 @@ public class ReservationService
             listing.TotalServings,
             listing.RemainingServings,
             listing.HygieneConfirmed,
-            listing.Donor?.HygieneScore ?? 100m);
+            listing.Donor?.HygieneScore ?? 100m,
+            reservation.VolunteerName ?? reservation.AssignedVolunteerName,
+            reservation.VolunteerPhone,
+            reservation.VolunteerVehicleNo,
+            reservation.VolunteerAssignedAtUtc,
+            reservation.OnTheWayAtUtc,
+            reservation.PickedUpAtUtc
+                ?? (reservation.Status == ReservationStatus.PickedUp
+                    ? reservation.CompletedAtUtc
+                    : null),
+            reservation.PickupProofPhotoUrl,
+            reservation.LastKnownLat,
+            reservation.LastKnownLng,
+            reservation.LocationUpdatedAtUtc);
 }
