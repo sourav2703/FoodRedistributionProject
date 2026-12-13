@@ -10,6 +10,9 @@ public class RegisterRequest
     public string Email { get; set; } = string.Empty;
     public string Password { get; set; } = string.Empty;
     public string PhoneNumber { get; set; } = string.Empty;
+
+    /// <summary>Six-digit code emailed by /api/auth/request-register-otp.</summary>
+    public string EmailOtpCode { get; set; } = string.Empty;
     public UserRole Role { get; set; }
 
     // FoodDonor

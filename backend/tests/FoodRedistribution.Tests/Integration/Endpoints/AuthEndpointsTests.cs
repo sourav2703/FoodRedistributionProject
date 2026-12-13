@@ -22,7 +22,11 @@ public class AuthEndpointsTests
     public async Task Register_Donor_CreatesPendingAccountAndStoresKyc()
     {
         var email = UniqueEmail("donor");
-        using var form = ApiTestHelpers.CreateRegisterForm(email, nameof(UserRole.FoodDonor));
+        var otp = await ApiTestHelpers.RequestRegisterOtpAsync(_factory, email);
+        using var form = ApiTestHelpers.CreateRegisterForm(
+            email,
+            nameof(UserRole.FoodDonor),
+            emailOtpCode: otp);
         using var client = _factory.CreateClient();
 
         var response = await client.PostAsync("/api/auth/register", form);
@@ -50,7 +54,11 @@ public class AuthEndpointsTests
     public async Task Register_Ngo_WithCapacity_CreatesPendingAccount()
     {
         var email = UniqueEmail("ngo");
-        using var form = ApiTestHelpers.CreateRegisterForm(email, nameof(UserRole.VerifiedNGO));
+        var otp = await ApiTestHelpers.RequestRegisterOtpAsync(_factory, email);
+        using var form = ApiTestHelpers.CreateRegisterForm(
+            email,
+            nameof(UserRole.VerifiedNGO),
+            emailOtpCode: otp);
         using var client = _factory.CreateClient();
 
         var response = await client.PostAsync("/api/auth/register", form);
@@ -66,10 +74,12 @@ public class AuthEndpointsTests
     public async Task Register_Ngo_WithoutRequiredFields_Returns400()
     {
         var email = UniqueEmail("ngo-missing");
+        var otp = await ApiTestHelpers.RequestRegisterOtpAsync(_factory, email);
         using var form = ApiTestHelpers.CreateRegisterForm(
             email,
             nameof(UserRole.VerifiedNGO),
-            includeNgoFields: false);
+            includeNgoFields: false,
+            emailOtpCode: otp);
         using var client = _factory.CreateClient();
 
         var response = await client.PostAsync("/api/auth/register", form);
@@ -95,10 +105,12 @@ public class AuthEndpointsTests
     public async Task Register_FileWithMismatchedMagicBytes_IsRejected()
     {
         var email = UniqueEmail("bad-file");
+        var otp = await ApiTestHelpers.RequestRegisterOtpAsync(_factory, email);
         using var form = ApiTestHelpers.CreateRegisterForm(
             email,
             nameof(UserRole.FoodDonor),
-            kycBytes: ApiTestHelpers.InvalidPdf());
+            kycBytes: ApiTestHelpers.InvalidPdf(),
+            emailOtpCode: otp);
         using var client = _factory.CreateClient();
 
         var response = await client.PostAsync("/api/auth/register", form);
@@ -115,7 +127,11 @@ public class AuthEndpointsTests
     public async Task Login_WithValidCredentials_ReturnsTokenPairAndProfile()
     {
         var email = UniqueEmail("login");
-        using (var registrationForm = ApiTestHelpers.CreateRegisterForm(email, nameof(UserRole.FoodDonor)))
+        var otp = await ApiTestHelpers.RequestRegisterOtpAsync(_factory, email);
+        using (var registrationForm = ApiTestHelpers.CreateRegisterForm(
+                   email,
+                   nameof(UserRole.FoodDonor),
+                   emailOtpCode: otp))
         {
             using var registrationClient = _factory.CreateClient();
             var registration = await registrationClient.PostAsync("/api/auth/register", registrationForm);
@@ -249,7 +265,11 @@ public class AuthEndpointsTests
     public async Task Me_ReturnsProfileAndKycMetadata()
     {
         var email = UniqueEmail("me");
-        using var registrationForm = ApiTestHelpers.CreateRegisterForm(email, nameof(UserRole.FoodDonor));
+        var otp = await ApiTestHelpers.RequestRegisterOtpAsync(_factory, email);
+        using var registrationForm = ApiTestHelpers.CreateRegisterForm(
+            email,
+            nameof(UserRole.FoodDonor),
+            emailOtpCode: otp);
         using var anonymous = _factory.CreateClient();
         var registration = await anonymous.PostAsync("/api/auth/register", registrationForm);
         registration.StatusCode.Should().Be(HttpStatusCode.Created);
@@ -273,7 +293,11 @@ public class AuthEndpointsTests
     public async Task ResubmitDocuments_ForRejectedUser_ResetsToPendingAndReplacesFiles()
     {
         var email = UniqueEmail("resubmit");
-        using var registrationForm = ApiTestHelpers.CreateRegisterForm(email, nameof(UserRole.FoodDonor));
+        var otp = await ApiTestHelpers.RequestRegisterOtpAsync(_factory, email);
+        using var registrationForm = ApiTestHelpers.CreateRegisterForm(
+            email,
+            nameof(UserRole.FoodDonor),
+            emailOtpCode: otp);
         using var client = _factory.CreateClient();
         var registration = await client.PostAsync("/api/auth/register", registrationForm);
         registration.StatusCode.Should().Be(HttpStatusCode.Created);

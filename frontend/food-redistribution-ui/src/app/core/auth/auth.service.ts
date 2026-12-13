@@ -124,7 +124,12 @@ export class AuthService {
     return this.http.post<void>('/api/auth/logout-all', {});
   }
 
-  /** POST /api/auth/request-login-otp — returns a Development OTP preview when enabled. */
+  /** POST /api/auth/request-register-otp — emails the 6-digit registration code. */
+  requestRegisterOtp(email: string): Observable<OtpDispatchResponse> {
+    return this.http.post<OtpDispatchResponse>('/api/auth/request-register-otp', { email });
+  }
+
+  /** POST /api/auth/request-login-otp — emails a one-time sign-in code. */
   requestLoginOtp(email: string): Observable<OtpDispatchResponse> {
     return this.http.post<OtpDispatchResponse>('/api/auth/request-login-otp', { email });
   }

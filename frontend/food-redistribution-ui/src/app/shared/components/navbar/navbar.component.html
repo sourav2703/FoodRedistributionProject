@@ -31,6 +31,17 @@
           [icon]="statusIcon()" />
 
         <button
+          type="button"
+          class="navbar__bell"
+          [attr.aria-label]="'Notifications, ' + notifications.unreadCount() + ' unread'"
+          (click)="notifPopover.toggle($event)">
+          <i class="pi pi-bell" aria-hidden="true"></i>
+          @if (notifications.unreadCount() > 0) {
+            <span class="navbar__bell-badge">{{ unreadBadge() }}</span>
+          }
+        </button>
+
+        <button
           pButton
           type="button"
           class="p-button-text navbar__user"
@@ -57,6 +68,49 @@
   </div>
 
   <p-menu #userMenu [model]="userMenuItems" [popup]="true" appendTo="body" />
+
+  <p-popover #notifPopover styleClass="navbar-notif" appendTo="body">
+    <div class="notif">
+      <header class="notif__head">
+        <div>
+          <strong>Notifications</strong>
+          <span class="text-xs muted">{{ notifications.unreadCount() }} unread</span>
+        </div>
+        <div class="notif__actions">
+          <button type="button" (click)="notifications.markAllRead()">Mark all read</button>
+          <button type="button" (click)="notifications.clear()">Clear</button>
+        </div>
+      </header>
+
+      @if (notifications.items().length) {
+        <ul class="notif__list">
+          @for (item of notifications.items(); track item.id) {
+            <li>
+              <button
+                type="button"
+                class="notif__item"
+                [class.notif__item--unread]="!item.read"
+                (click)="openNotification(item); notifPopover.hide()">
+                <span class="notif__icon" aria-hidden="true">
+                  <i [class]="notificationIcon(item)"></i>
+                </span>
+                <span class="notif__body">
+                  <strong>{{ item.title }}</strong>
+                  <span class="notif__message">{{ item.message }}</span>
+                  <small class="text-xs muted">{{ relativeTime(item.createdAtUtc) }}</small>
+                </span>
+              </button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <div class="notif__empty">
+          <i class="pi pi-bell-slash" aria-hidden="true"></i>
+          <span class="text-sm muted">No notifications yet.</span>
+        </div>
+      }
+    </div>
+  </p-popover>
 </header>
 
 @if (user()) {

@@ -21,7 +21,9 @@ public sealed record DonorListingDto(
     double Longitude,
     ListingStatus Status,
     DateTime CreatedAtUtc,
-    IReadOnlyList<DonorReservationDto> Reservations);
+    IReadOnlyList<DonorReservationDto> Reservations,
+    bool HasPhoto,
+    string? PhotoUrl);
 
 /// <summary>Donor-visible reservation summary; never exposes <c>PickupOtpCode</c>.</summary>
 public sealed record DonorReservationDto(

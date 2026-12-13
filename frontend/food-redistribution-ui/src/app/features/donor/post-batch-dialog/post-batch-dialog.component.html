@@ -1,6 +1,6 @@
 <p-dialog
   [(visible)]="visible"
-  header="Post surplus batch"
+  [header]="dialogTitle()"
   [modal]="true"
   [draggable]="false"
   [resizable]="false"
@@ -243,6 +243,35 @@
         }
       </div>
 
+      <div class="form-field span-2 photo-field">
+        <label for="batchPhoto">Food photo <span class="text-xs muted">(optional · JPG, PNG or WebP, max 5 MB)</span></label>
+        <input
+          id="batchPhoto"
+          class="photo-field__input"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          (change)="onPhotoSelected($event)" />
+
+        @if (photoPreview(); as preview) {
+          <div class="photo-preview">
+            <img [src]="preview" alt="Selected food photo preview" />
+            <button type="button" class="photo-preview__remove" (click)="removePhoto()">
+              <i class="pi pi-times" aria-hidden="true"></i>
+              Remove photo
+            </button>
+          </div>
+        } @else {
+          <span class="photo-field__hint text-xs muted">
+            <i class="pi pi-image" aria-hidden="true"></i>
+            Attach one clear photo of the food or packaging. Without a photo, cards show a category icon.
+          </span>
+        }
+
+        @if (photoError(); as message) {
+          <span class="field-error">{{ message }}</span>
+        }
+      </div>
+
       <div class="span-2 hygiene-check">
         <p-checkbox
           inputId="hygieneConfirmed"
@@ -263,8 +292,8 @@
     <div class="dialog-actions">
       <p-button label="Cancel" [text]="true" type="button" (onClick)="visible.set(false)" />
       <p-button
-        label="Publish batch"
-        icon="pi pi-send"
+        [label]="isEditMode() ? 'Save changes' : isRepostMode() ? 'Repost batch' : 'Publish batch'"
+        [icon]="isEditMode() ? 'pi pi-check' : 'pi pi-send'"
         type="button"
         [loading]="submitting()"
         (onClick)="submit()"

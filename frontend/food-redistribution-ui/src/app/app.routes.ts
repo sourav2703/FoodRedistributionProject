@@ -158,6 +158,8 @@ export const routes: Routes = [
   },
   {
     path: '**',
-    redirectTo: ''
+    loadComponent: () =>
+      import('./features/errors/not-found.component').then((m) => m.NotFoundComponent),
+    title: 'Page not found · Food Rescue India'
   }
 ];

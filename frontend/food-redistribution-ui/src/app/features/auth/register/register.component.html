@@ -59,7 +59,24 @@
           </div>
 
           <div class="form-field">
-            <label for="email">Email address</label>
+            <div class="field-label-row">
+              <label for="email">Email address</label>
+              <button
+                type="button"
+                class="otp-send-link"
+                [disabled]="otpSending() || otpCooldown() > 0 || form.controls.email.invalid"
+                (click)="sendRegisterOtp()">
+                @if (otpSending()) {
+                  Sending…
+                } @else if (otpCooldown() > 0) {
+                  Resend in {{ otpCooldown() }}s
+                } @else if (otpSent()) {
+                  Resend Email OTP
+                } @else {
+                  Send Email OTP
+                }
+              </button>
+            </div>
             <input
               pInputText
               id="email"
@@ -71,6 +88,30 @@
               [attr.aria-invalid]="isInvalid('email')" />
             @if (fieldError('email'); as message) {
               <span class="field-error">{{ message }}</span>
+            }
+
+            @if (otpSent()) {
+              <label for="emailOtpCode" class="otp-label">Email verification OTP</label>
+              <input
+                pInputText
+                id="emailOtpCode"
+                class="otp-input"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="6"
+                placeholder="000000"
+                [value]="form.controls.emailOtpCode.value"
+                (input)="onOtpInput($event)" />
+              @if (
+                form.controls.emailOtpCode.touched && form.controls.emailOtpCode.invalid
+              ) {
+                <span class="field-error">Enter the six-digit code from your email.</span>
+              }
+            }
+
+            @if (otpError(); as message) {
+              <span class="field-error" role="alert">{{ message }}</span>
             }
           </div>
 
@@ -285,7 +326,9 @@
             icon="pi pi-user-plus"
             label="Create account"
             [loading]="submitting()"
-            [disabled]="submitting()"></button>
+            [disabled]="
+              submitting() || !otpSent() || form.controls.emailOtpCode.invalid
+            "></button>
         </div>
       </form>
     </p-card>

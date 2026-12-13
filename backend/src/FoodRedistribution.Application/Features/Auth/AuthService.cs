@@ -18,6 +18,7 @@ public class AuthService
 {
     private const string LoginOtpPurpose = "login";
     private const string PasswordResetOtpPurpose = "password-reset";
+    private const string RegisterOtpPurpose = "register";
 
     private readonly IApplicationDbContext _db;
     private readonly IPasswordHasher _passwordHasher;
@@ -70,6 +71,20 @@ public class AuthService
             throw new ConflictException("An account with this email already exists.")
             {
                 Code = "EMAIL_ALREADY_REGISTERED"
+            };
+        }
+
+        // The email must be verified before any user row or KYC file is written.
+        var otpResult = _otpStore.Verify(
+            RegisterOtpPurpose,
+            email,
+            request.EmailOtpCode);
+
+        if (otpResult != OtpVerificationResult.Verified)
+        {
+            throw new DomainException("Invalid or expired email verification OTP.")
+            {
+                Code = "REGISTER_OTP_INVALID"
             };
         }
 
@@ -526,6 +541,28 @@ public class AuthService
         await _db.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>Emails a five-minute, single-use registration verification OTP.</summary>
+    public async Task<OtpDispatchResponse> RequestRegisterOtpAsync(
+        string email,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedEmail = NormalizeEmail(email);
+
+        var exists = await _db.Users
+            .AsNoTracking()
+            .AnyAsync(u => u.Email == normalizedEmail, cancellationToken);
+
+        if (exists)
+        {
+            throw new ConflictException("An account with this email already exists.")
+            {
+                Code = "EMAIL_ALREADY_REGISTERED"
+            };
+        }
+
+        return await IssueOtpAsync(RegisterOtpPurpose, normalizedEmail, cancellationToken);
+    }
+
     public async Task<OtpDispatchResponse> RequestLoginOtpAsync(
         string email,
         CancellationToken cancellationToken = default)
@@ -655,9 +692,12 @@ public class AuthService
     {
         var (code, expiresAtUtc) = _otpStore.Issue(purpose, normalizedEmail);
 
-        var subject = purpose == PasswordResetOtpPurpose
-            ? "Reset your Food Rescue India password"
-            : "Your Food Rescue India sign-in code";
+        var subject = purpose switch
+        {
+            PasswordResetOtpPurpose => "Reset your Food Rescue India password",
+            RegisterOtpPurpose => "Verify your Food Rescue India email",
+            _ => "Your Food Rescue India sign-in code"
+        };
 
         // The code leaves the server only through the configured SMTP provider. It is never
         // logged and never included in the HTTP response.

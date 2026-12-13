@@ -21,6 +21,9 @@ public class FoodListing : BaseEntity
     public double Longitude { get; set; }
     public ListingStatus Status { get; set; } = ListingStatus.Available;
 
+    /// <summary>Generated file name inside App_Data/listing-photos; null when no photo was uploaded.</summary>
+    public string? PhotoFileName { get; set; }
+
     [Timestamp]
     public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 

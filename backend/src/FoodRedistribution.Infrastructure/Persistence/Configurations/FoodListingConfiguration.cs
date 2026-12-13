@@ -19,6 +19,7 @@ public class FoodListingConfiguration : IEntityTypeConfiguration<FoodListing>
         builder.Property(l => l.Title).HasMaxLength(200).IsRequired();
         builder.Property(l => l.Description).HasMaxLength(2000).IsRequired();
         builder.Property(l => l.PickupAddress).HasMaxLength(500).IsRequired();
+        builder.Property(l => l.PhotoFileName).HasMaxLength(100);
 
         builder.Property(l => l.FoodCategory).HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(l => l.StorageCondition).HasConversion<string>().HasMaxLength(32).IsRequired();

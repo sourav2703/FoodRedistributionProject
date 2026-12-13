@@ -143,9 +143,11 @@ public class AdminEndpointsTests
     {
         await _factory.EnsureAdminAsync();
         var email = $"kyc-view-{Guid.NewGuid():N}@example.test";
+        var otp = await ApiTestHelpers.RequestRegisterOtpAsync(_factory, email);
         using var registrationForm = ApiTestHelpers.CreateRegisterForm(
             email,
-            nameof(UserRole.FoodDonor));
+            nameof(UserRole.FoodDonor),
+            emailOtpCode: otp);
         using var anonymous = _factory.CreateClient();
         var registration = await anonymous.PostAsync("/api/auth/register", registrationForm);
         registration.StatusCode.Should().Be(HttpStatusCode.Created);

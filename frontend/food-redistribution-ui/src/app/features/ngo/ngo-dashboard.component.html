@@ -255,6 +255,18 @@
                 (click)="openDetail(listing)"
                 (keydown.enter)="openDetail(listing)"
                 (keydown.space)="openDetail(listing); $event.preventDefault()">
+                @if (listing.photoUrl) {
+                  <img
+                    class="feed-card__photo"
+                    [src]="listing.photoUrl"
+                    [alt]="'Food photo for ' + listing.title"
+                    loading="lazy" />
+                } @else {
+                  <div class="feed-card__photo feed-card__photo--fallback" aria-hidden="true">
+                    <i [class]="categoryIcon(listing.foodCategory)"></i>
+                  </div>
+                }
+
                 <header class="feed-card__head">
                   <div class="feed-card__badges">
                     <app-status-badge kind="listing" [value]="listing.status" />

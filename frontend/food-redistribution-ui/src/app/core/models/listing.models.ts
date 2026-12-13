@@ -65,6 +65,21 @@ export interface DonorListingDto {
   status: ListingStatus;
   createdAtUtc: string;
   reservations: DonorReservationDto[];
+  hasPhoto: boolean;
+  photoUrl: string | null;
+}
+
+/** Payload for PUT /api/listings/{id} on a fully unclaimed batch. */
+export interface UpdateListingRequest {
+  title: string;
+  description: string;
+  foodCategory: FoodCategory;
+  totalServings: number;
+  storageCondition: StorageCondition;
+  expiresAtUtc: string;
+  pickupAddress: string;
+  latitude: number;
+  longitude: number;
 }
 
 /** Sort values accepted by GET /api/listings/live?sortBy=. */
@@ -94,6 +109,8 @@ export interface LiveListingDto {
   donorHygieneScore: number;
   hygieneConfirmed: boolean;
   distanceKm: number | null;
+  hasPhoto: boolean;
+  photoUrl: string | null;
 }
 
 /**
@@ -116,6 +133,8 @@ export interface PublicListingDto {
   donorHygieneScore: number;
   hygieneConfirmed: boolean;
   distanceKm: number | null;
+  hasPhoto: boolean;
+  photoUrl: string | null;
 }
 
 /** Backwards-compatible alias used by earlier sprints. */
@@ -143,6 +162,17 @@ export interface ListingDetailDto {
   donorPhoneNumber: string | null;
   donorHygieneScore: number;
   reservations: DonorReservationDto[];
+  hasPhoto: boolean;
+  photoUrl: string | null;
+}
+
+/** Anonymous environmental counters for the Public Home page. */
+export interface PublicImpactDto {
+  totalServingsRescued: number;
+  foodSavedKg: number;
+  co2PreventedKg: number;
+  activeBatchesCount: number;
+  verifiedPartnersCount: number;
 }
 
 /** Payload for POST /api/listings/{listingId}/claim. */

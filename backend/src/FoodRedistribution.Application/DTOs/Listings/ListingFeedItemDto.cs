@@ -21,4 +21,6 @@ public sealed record ListingFeedItemDto(
     string DonorName,
     decimal DonorHygieneScore,
     bool HygieneConfirmed,
-    double? DistanceKm);
+    double? DistanceKm,
+    bool HasPhoto,
+    string? PhotoUrl);

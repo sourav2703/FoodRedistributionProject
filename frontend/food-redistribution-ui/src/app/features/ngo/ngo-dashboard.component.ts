@@ -31,6 +31,7 @@ import {
   NgoReservationDto
 } from '../../core/models/listing.models';
 import { ListingsService } from '../../core/services/listings.service';
+import { NotificationService } from '../../core/services/notification.service';
 import { ReservationsService } from '../../core/services/reservations.service';
 import { SignalRService } from '../../core/services/signalr.service';
 import { CountdownTimerComponent } from '../../shared/components/countdown-timer/countdown-timer.component';
@@ -85,6 +86,7 @@ export class NgoDashboardComponent implements OnDestroy {
 
   private readonly listingsService = inject(ListingsService);
   private readonly reservationsService = inject(ReservationsService);
+  private readonly notificationService = inject(NotificationService);
   private readonly messages = inject(MessageService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
@@ -418,6 +420,11 @@ export class NgoDashboardComponent implements OnDestroy {
   }
 
   protected onClaimed(reservation: NgoReservationDto): void {
+    this.notificationService.addLocal(
+      'Portions claimed',
+      `${reservation.claimedServings} servings reserved for ${reservation.assignedVolunteerName}.`,
+      '/ngo/pickups'
+    );
     this.messages.add({
       severity: 'success',
       summary: 'Claim confirmed',
@@ -456,6 +463,19 @@ export class NgoDashboardComponent implements OnDestroy {
 
   protected reservedServings(listing: LiveListingDto): number {
     return Math.max(0, listing.totalServings - listing.remainingServings);
+  }
+
+  protected categoryIcon(category: LiveListingDto['foodCategory']): string {
+    switch (category) {
+      case 'Bakery':
+        return 'pi pi-star-fill';
+      case 'RawProduce':
+        return 'pi pi-sun';
+      case 'Packaged':
+        return 'pi pi-box';
+      default:
+        return 'pi pi-heart-fill';
+    }
   }
 
   protected distanceLabel(listing: LiveListingDto): string {

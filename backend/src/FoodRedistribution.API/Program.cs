@@ -60,12 +60,16 @@ try
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
+        // Integration tests exercise registration/login OTP flows from one loopback address,
+        // so the Testing host gets a high ceiling while Development/Production keep 3 per 5 min.
+        var otpPermitLimit = builder.Environment.IsEnvironment("Testing") ? 1_000 : 3;
+
         options.AddPolicy("otp-policy", httpContext =>
             RateLimitPartition.GetFixedWindowLimiter(
                 partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 factory: _ => new FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = 3,
+                    PermitLimit = otpPermitLimit,
                     Window = TimeSpan.FromMinutes(5),
                     QueueLimit = 0,
                     QueueProcessingOrder = QueueProcessingOrder.OldestFirst

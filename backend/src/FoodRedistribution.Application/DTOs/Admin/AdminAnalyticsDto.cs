@@ -16,7 +16,9 @@ public sealed record AdminAnalyticsDto(
     int PendingKycCount,
     int DeactivatedAccountsCount,
     IReadOnlyList<CategoryAnalyticsDto> ByCategory,
-    IReadOnlyList<ListingStatusCountDto> ByListingStatus);
+    IReadOnlyList<ListingStatusCountDto> ByListingStatus,
+    double FoodSavedKg,
+    double Co2PreventedKg);
 
 /// <summary>Per-category servings split used by the analytics bar/doughnut charts.</summary>
 public sealed record CategoryAnalyticsDto(

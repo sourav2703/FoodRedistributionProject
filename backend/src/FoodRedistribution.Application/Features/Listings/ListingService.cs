@@ -19,15 +19,18 @@ public class ListingService
     private readonly IApplicationDbContext _db;
     private readonly IDateTimeProvider _clock;
     private readonly IRealTimeNotifier _notifier;
+    private readonly IListingPhotoStorage _photoStorage;
 
     public ListingService(
         IApplicationDbContext db,
         IDateTimeProvider clock,
-        IRealTimeNotifier notifier)
+        IRealTimeNotifier notifier,
+        IListingPhotoStorage photoStorage)
     {
         _db = db;
         _clock = clock;
         _notifier = notifier;
+        _photoStorage = photoStorage;
     }
 
     public async Task<DonorListingDto> CreateAsync(
@@ -236,7 +239,223 @@ public class ListingService
             listing.Reservations
                 .OrderByDescending(r => r.ClaimedAtUtc)
                 .Select(MapDonorReservation)
-                .ToList());
+                .ToList(),
+            listing.PhotoFileName is not null,
+            PhotoUrlFor(listing));
+    }
+
+    /// <summary>
+    /// Edits a completely unclaimed batch (Available, every serving remaining, no active claim)
+    /// owned by the donor, then broadcasts the updated expiry/status to live clients.
+    /// </summary>
+    public async Task<DonorListingDto> UpdateUnclaimedAsync(
+        Guid donorId,
+        Guid listingId,
+        UpdateListingRequest request,
+        string? ipAddress,
+        CancellationToken cancellationToken = default)
+    {
+        var donor = await RequireApprovedActiveAsync(donorId, UserRole.FoodDonor, cancellationToken);
+
+        var listing = await _db.FoodListings
+            .Include(l => l.Reservations)
+            .ThenInclude(r => r.Ngo)
+            .SingleOrDefaultAsync(l => l.Id == listingId, cancellationToken)
+            ?? throw new NotFoundException("FoodListing", listingId);
+
+        if (listing.DonorId != donor.Id)
+        {
+            throw new ForbiddenAccessException("Only the owning donor may edit this batch.")
+            {
+                Code = "NOT_LISTING_OWNER"
+            };
+        }
+
+        var hasActiveReservation = listing.Reservations
+            .Any(r => r.Status == ReservationStatus.Reserved);
+
+        if (listing.Status != ListingStatus.Available ||
+            listing.RemainingServings != listing.TotalServings ||
+            hasActiveReservation)
+        {
+            throw new ConflictException(
+                "Only an unclaimed batch (Available with all servings remaining) can be edited.")
+            {
+                Code = "LISTING_NOT_EDITABLE"
+            };
+        }
+
+        var now = _clock.UtcNow;
+
+        listing.Title = request.Title.Trim();
+        listing.Description = request.Description.Trim();
+        listing.FoodCategory = request.FoodCategory;
+        listing.TotalServings = request.TotalServings;
+        listing.RemainingServings = request.TotalServings;
+        listing.StorageCondition = request.StorageCondition;
+        listing.ExpiresAtUtc = NormalizeUtc(request.ExpiresAtUtc);
+        listing.PickupAddress = request.PickupAddress.Trim();
+        listing.Latitude = request.Latitude;
+        listing.Longitude = request.Longitude;
+        listing.UpdatedAtUtc = now;
+
+        _db.AuditLogs.Add(AuditLogFactory.Create(
+            actorUserId: donor.Id,
+            actorRole: donor.Role.ToString(),
+            action: "ListingUpdated",
+            entityType: nameof(FoodListing),
+            entityId: listing.Id,
+            details: new
+            {
+                title = listing.Title,
+                totalServings = listing.TotalServings,
+                foodCategory = listing.FoodCategory.ToString(),
+                expiresAtUtc = listing.ExpiresAtUtc
+            },
+            ipAddress: ipAddress,
+            createdAtUtc: now));
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _notifier.NotifyListingUpdated(
+            new ListingUpdatedEvent(
+                listing.Id,
+                listing.RemainingServings,
+                listing.Status,
+                listing.ExpiresAtUtc),
+            listing.DonorId,
+            cancellationToken);
+
+        return MapDonorListing(listing);
+    }
+
+    /// <summary>Stores or replaces the owning donor's food photo and returns the donor projection.</summary>
+    public async Task<DonorListingDto> UploadPhotoAsync(
+        Guid donorId,
+        Guid listingId,
+        string originalFileName,
+        string contentType,
+        Stream content,
+        string? ipAddress,
+        CancellationToken cancellationToken = default)
+    {
+        var donor = await RequireApprovedActiveAsync(donorId, UserRole.FoodDonor, cancellationToken);
+
+        var listing = await _db.FoodListings
+            .Include(l => l.Reservations)
+            .ThenInclude(r => r.Ngo)
+            .SingleOrDefaultAsync(l => l.Id == listingId, cancellationToken)
+            ?? throw new NotFoundException("FoodListing", listingId);
+
+        if (listing.DonorId != donor.Id)
+        {
+            throw new ForbiddenAccessException("Only the owning donor may attach a photo to this batch.")
+            {
+                Code = "NOT_LISTING_OWNER"
+            };
+        }
+
+        var stored = await _photoStorage.SaveAsync(
+            originalFileName,
+            contentType,
+            content,
+            cancellationToken);
+
+        var previousPhoto = listing.PhotoFileName;
+        var now = _clock.UtcNow;
+        listing.PhotoFileName = stored.StoredFileName;
+        listing.UpdatedAtUtc = now;
+
+        _db.AuditLogs.Add(AuditLogFactory.Create(
+            actorUserId: donor.Id,
+            actorRole: donor.Role.ToString(),
+            action: "ListingPhotoUpdated",
+            entityType: nameof(FoodListing),
+            entityId: listing.Id,
+            details: new { contentType = stored.ContentType, fileSizeBytes = stored.FileSizeBytes },
+            ipAddress: ipAddress,
+            createdAtUtc: now));
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        if (previousPhoto is not null &&
+            !string.Equals(previousPhoto, stored.StoredFileName, StringComparison.Ordinal))
+        {
+            try
+            {
+                await _photoStorage.DeleteAsync(previousPhoto, cancellationToken);
+            }
+            catch
+            {
+                // The database no longer references the old file; cleanup is best effort.
+            }
+        }
+
+        return MapDonorListing(listing);
+    }
+
+    /// <summary>Opens a listing photo for anonymous streaming; null when none is attached.</summary>
+    public async Task<(Stream Content, string ContentType)?> GetPhotoAsync(
+        Guid listingId,
+        CancellationToken cancellationToken = default)
+    {
+        var photoFileName = await _db.FoodListings
+            .AsNoTracking()
+            .Where(l => l.Id == listingId)
+            .Select(l => l.PhotoFileName)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (string.IsNullOrWhiteSpace(photoFileName))
+        {
+            return null;
+        }
+
+        try
+        {
+            var stream = await _photoStorage.OpenReadAsync(photoFileName, cancellationToken);
+            return (stream, _photoStorage.GetContentType(photoFileName));
+        }
+        catch (NotFoundException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Anonymous environmental counters for the Public Home page.</summary>
+    public async Task<PublicImpactDto> GetPublicImpactAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var totalServingsRescued = await _db.Reservations
+            .AsNoTracking()
+            .Where(r => r.Status == ReservationStatus.PickedUp)
+            .SumAsync(r => (int?)r.ClaimedServings, cancellationToken) ?? 0;
+
+        var now = _clock.UtcNow;
+        var activeBatchesCount = await _db.FoodListings
+            .AsNoTracking()
+            .CountAsync(
+                l => l.RemainingServings > 0
+                     && l.ExpiresAtUtc > now
+                     && (l.Status == ListingStatus.Available
+                         || l.Status == ListingStatus.PartiallyReserved),
+                cancellationToken);
+
+        var verifiedPartnersCount = await _db.Users
+            .AsNoTracking()
+            .CountAsync(
+                u => u.VerificationStatus == VerificationStatus.Approved
+                     && (u.Role == UserRole.FoodDonor || u.Role == UserRole.VerifiedNGO),
+                cancellationToken);
+
+        var foodSavedKg = Math.Round(totalServingsRescued * 0.35, 1);
+        var co2PreventedKg = Math.Round(foodSavedKg * 2.5, 1);
+
+        return new PublicImpactDto(
+            totalServingsRescued,
+            foodSavedKg,
+            co2PreventedKg,
+            activeBatchesCount,
+            verifiedPartnersCount);
     }
 
     /// <summary>
@@ -445,7 +664,9 @@ public class ListingService
             listing.Donor.FullName,
             listing.Donor.HygieneScore,
             listing.HygieneConfirmed,
-            distanceKm);
+            distanceKm,
+            listing.PhotoFileName is not null,
+            PhotoUrlFor(listing));
     }
 
     private static int ParseSort(string? sortBy)
@@ -498,7 +719,9 @@ public class ListingService
             listing.Donor.FullName,
             listing.Donor.HygieneScore,
             listing.HygieneConfirmed,
-            distanceKm);
+            distanceKm,
+            listing.PhotoFileName is not null,
+            PhotoUrlFor(listing));
     }
 
     private static DonorListingDto MapDonorListing(FoodListing listing) =>
@@ -520,7 +743,12 @@ public class ListingService
             listing.Reservations
                 .OrderByDescending(r => r.ClaimedAtUtc)
                 .Select(MapDonorReservation)
-                .ToList());
+                .ToList(),
+            listing.PhotoFileName is not null,
+            PhotoUrlFor(listing));
+
+    internal static string? PhotoUrlFor(FoodListing listing) =>
+        listing.PhotoFileName is null ? null : $"/api/listings/{listing.Id}/photo";
 
     internal static DonorReservationDto MapDonorReservation(Reservation reservation) =>
         new(

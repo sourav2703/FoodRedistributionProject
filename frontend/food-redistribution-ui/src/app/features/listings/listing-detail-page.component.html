@@ -56,6 +56,19 @@
     @if (listing(); as detail) {
     <div class="detail-grid">
       <div class="detail-main">
+        @if (detail.photoUrl) {
+          <figure class="detail-banner surface-card surface-card--flush">
+            <img
+              [src]="detail.photoUrl"
+              [alt]="'Food photo for ' + detail.title"
+              loading="eager" />
+          </figure>
+        } @else {
+          <div class="detail-banner detail-banner--fallback surface-card surface-card--flush" aria-hidden="true">
+            <i [class]="categoryIcon(detail.foodCategory)"></i>
+          </div>
+        }
+
         <article class="surface-card detail-card">
           <header class="detail-card__head">
             <h2><i class="pi pi-info-circle" aria-hidden="true"></i> Food details</h2>

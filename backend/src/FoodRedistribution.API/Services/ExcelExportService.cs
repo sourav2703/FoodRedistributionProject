@@ -74,7 +74,9 @@ public sealed class ExcelExportService
             ("Approved donors", analytics.ApprovedDonors, "KYC-approved FoodDonor accounts"),
             ("Approved NGOs", analytics.ApprovedNgos, "KYC-approved VerifiedNGO accounts"),
             ("Pending KYC approvals", analytics.PendingKycCount, "Awaiting admin review"),
-            ("Deactivated accounts", analytics.DeactivatedAccountsCount, "Suspended by an administrator")
+            ("Deactivated accounts", analytics.DeactivatedAccountsCount, "Suspended by an administrator"),
+            ("Food saved (kg)", analytics.FoodSavedKg, "Estimated rescued food weight"),
+            ("CO2 prevented (kg)", analytics.Co2PreventedKg, "Estimated avoided emissions")
         };
 
         var row = 2;

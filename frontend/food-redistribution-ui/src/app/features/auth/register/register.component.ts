@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnDestroy,
+  OnInit,
+  inject,
+  signal
+} from '@angular/core';
 import {
   AbstractControl,
   FormBuilder,
@@ -22,6 +29,7 @@ type RegisterFormValue = {
   role: RegistrationRole;
   fullName: string;
   email: string;
+  emailOtpCode: string;
   phoneNumber: string;
   password: string;
   confirmPassword: string;
@@ -44,7 +52,7 @@ type RegisterControlName = keyof RegisterFormValue;
   templateUrl: './register.component.html',
   styleUrl: './register.component.css'
 })
-export class RegisterComponent implements OnInit {
+export class RegisterComponent implements OnInit, OnDestroy {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
@@ -61,11 +69,18 @@ export class RegisterComponent implements OnInit {
   protected readonly serverErrors = signal<Record<string, string>>({});
   protected readonly shake = signal(false);
 
+  protected readonly otpSending = signal(false);
+  protected readonly otpSent = signal(false);
+  protected readonly otpCooldown = signal(0);
+  protected readonly otpError = signal<string | null>(null);
+  private cooldownTimer: ReturnType<typeof setInterval> | null = null;
+
   protected readonly form = this.fb.nonNullable.group(
     {
       role: ['FoodDonor' as RegistrationRole, Validators.required],
       fullName: ['', [Validators.required, Validators.maxLength(150)]],
       email: ['', [Validators.required, Validators.email, Validators.maxLength(256)]],
+      emailOtpCode: ['', [Validators.required, Validators.pattern(/^[0-9]{6}$/)]],
       phoneNumber: ['', [Validators.required, Validators.maxLength(20)]],
       password: [
         '',
@@ -92,6 +107,87 @@ export class RegisterComponent implements OnInit {
   constructor() {
     this.applyRoleValidators(this.form.controls.role.value);
     this.form.controls.role.valueChanges.subscribe((role) => this.applyRoleValidators(role));
+
+    // Editing the email invalidates the code that was sent to the previous address.
+    this.form.controls.email.valueChanges.subscribe(() => {
+      if (this.otpSent()) {
+        this.otpSent.set(false);
+        this.otpError.set(null);
+        this.form.controls.emailOtpCode.reset();
+      }
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.stopCooldown();
+  }
+
+  protected sendRegisterOtp(): void {
+    const email = this.form.controls.email;
+
+    if (email.invalid) {
+      email.markAsTouched();
+      this.otpError.set('Enter a valid email address before requesting a code.');
+      return;
+    }
+
+    if (this.otpSending() || this.otpCooldown() > 0) {
+      return;
+    }
+
+    this.otpSending.set(true);
+    this.otpError.set(null);
+
+    this.auth.requestRegisterOtp(email.value.trim()).subscribe({
+      next: () => {
+        this.otpSending.set(false);
+        this.otpSent.set(true);
+        this.startCooldown(60);
+        this.messages.add({
+          severity: 'success',
+          summary: 'Email OTP sent',
+          detail: `Enter the six-digit code emailed to ${email.value.trim()}.`,
+          life: 5000
+        });
+      },
+      error: (error: unknown) => {
+        this.otpSending.set(false);
+        const message = problemMessage(error, 'The email verification code could not be sent.');
+        this.otpError.set(message);
+      }
+    });
+  }
+
+  protected onOtpInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const digits = input.value.replace(/\D/g, '').slice(0, 6);
+
+    if (input.value !== digits) {
+      input.value = digits;
+    }
+
+    this.form.controls.emailOtpCode.setValue(digits);
+  }
+
+  private startCooldown(seconds: number): void {
+    this.stopCooldown();
+    this.otpCooldown.set(seconds);
+
+    this.cooldownTimer = setInterval(() => {
+      const next = this.otpCooldown() - 1;
+      this.otpCooldown.set(Math.max(0, next));
+
+      if (next <= 0) {
+        this.stopCooldown();
+      }
+    }, 1000);
+  }
+
+  private stopCooldown(): void {
+    if (this.cooldownTimer) {
+      clearInterval(this.cooldownTimer);
+      this.cooldownTimer = null;
+    }
   }
 
   ngOnInit(): void {
@@ -250,6 +346,11 @@ export class RegisterComponent implements OnInit {
     this.formError.set(null);
     this.serverErrors.set({});
 
+    if (!this.otpSent()) {
+      this.showError('Verify your email with the six-digit OTP before creating an account.');
+      return;
+    }
+
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.showError('Please fix the highlighted fields before submitting.');
@@ -295,10 +396,15 @@ export class RegisterComponent implements OnInit {
         this.submitting.set(false);
         const fieldErrors = validationErrors(error);
         this.serverErrors.set(fieldErrors);
-        if (Object.keys(fieldErrors).length > 0) {
-          this.form.markAllAsTouched();
+        const message = problemMessage(error, 'Registration failed. Please review your details.');
+
+        if (fieldErrors['emailOtpCode']) {
+          this.otpError.set(fieldErrors['emailOtpCode']);
+        } else if (message.toLowerCase().includes('otp')) {
+          this.otpError.set(message);
         }
-        this.showError(problemMessage(error, 'Registration failed. Please review your details.'));
+
+        this.showError(message);
       }
     });
   }
@@ -308,6 +414,7 @@ export class RegisterComponent implements OnInit {
 
     formData.append('FullName', raw.fullName.trim());
     formData.append('Email', raw.email.trim());
+    formData.append('EmailOtpCode', raw.emailOtpCode.trim());
     formData.append('Password', raw.password);
     formData.append('PhoneNumber', raw.phoneNumber.trim());
     formData.append('Role', raw.role);

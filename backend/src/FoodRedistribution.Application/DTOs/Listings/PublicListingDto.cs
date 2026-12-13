@@ -21,4 +21,6 @@ public sealed record PublicListingDto(
     string DonorName,
     decimal DonorHygieneScore,
     bool HygieneConfirmed,
-    double? DistanceKm);
+    double? DistanceKm,
+    bool HasPhoto,
+    string? PhotoUrl);

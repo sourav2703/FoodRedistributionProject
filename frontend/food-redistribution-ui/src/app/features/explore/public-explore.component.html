@@ -41,6 +41,40 @@
     </dl>
   </header>
 
+  <section class="impact-strip" aria-label="Environmental impact">
+    <div class="impact-strip__intro">
+      <i class="pi pi-globe" aria-hidden="true"></i>
+      <div>
+        <span class="impact-strip__eyebrow">Environmental impact</span>
+        <strong>Every rescued meal keeps food out of landfill.</strong>
+      </div>
+    </div>
+
+    <div class="impact-strip__metric">
+      <i class="pi pi-heart-fill" aria-hidden="true"></i>
+      <div>
+        <span>Servings rescued</span>
+        <strong>{{ (impact()?.totalServingsRescued ?? 0) | number }}</strong>
+      </div>
+    </div>
+
+    <div class="impact-strip__metric">
+      <i class="pi pi-box" aria-hidden="true"></i>
+      <div>
+        <span>Food saved</span>
+        <strong>{{ (impact()?.foodSavedKg ?? 0) | number: '1.0-1' }} kg</strong>
+      </div>
+    </div>
+
+    <div class="impact-strip__metric">
+      <i class="pi pi-cloud" aria-hidden="true"></i>
+      <div>
+        <span>CO₂ prevented</span>
+        <strong>{{ (impact()?.co2PreventedKg ?? 0) | number: '1.0-1' }} kg</strong>
+      </div>
+    </div>
+  </section>
+
   <div class="explore-toolbar surface-card">
     <div class="explore-field explore-field--grow">
       <label class="explore-field__label" for="exploreSearch">Search</label>
@@ -147,6 +181,18 @@
       <div class="explore-grid">
         @for (listing of listings(); track listing.id) {
           <article class="explore-card">
+            @if (listing.photoUrl) {
+              <img
+                class="explore-card__photo"
+                [src]="listing.photoUrl"
+                [alt]="'Food photo for ' + listing.title"
+                loading="lazy" />
+            } @else {
+              <div class="explore-card__photo explore-card__photo--fallback" aria-hidden="true">
+                <i [class]="categoryIcon(listing.foodCategory)"></i>
+              </div>
+            }
+
             <header class="explore-card__head">
               <span class="explore-card__category">{{ categoryLabel(listing.foodCategory) }}</span>
               <span class="explore-card__servings">

@@ -166,7 +166,9 @@ export class ListingDetailPageComponent {
       donorName: detail.donorName,
       donorHygieneScore: detail.donorHygieneScore,
       hygieneConfirmed: detail.hygieneConfirmed,
-      distanceKm: null
+      distanceKm: null,
+      hasPhoto: detail.hasPhoto,
+      photoUrl: detail.photoUrl
     };
   });
 
@@ -218,6 +220,19 @@ export class ListingDetailPageComponent {
 
   protected storageLabel(storage: StorageCondition): string {
     return STORAGE_CONDITION_OPTIONS.find((option) => option.value === storage)?.label ?? storage;
+  }
+
+  protected categoryIcon(category: ListingDetailDto['foodCategory']): string {
+    switch (category) {
+      case 'Bakery':
+        return 'pi pi-star-fill';
+      case 'RawProduce':
+        return 'pi pi-sun';
+      case 'Packaged':
+        return 'pi pi-box';
+      default:
+        return 'pi pi-heart-fill';
+    }
   }
 
   protected hygieneFive(): string {

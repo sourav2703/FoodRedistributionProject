@@ -200,6 +200,18 @@
                 (click)="openDetail(listing)"
                 (keydown.enter)="openDetail(listing)"
                 (keydown.space)="openDetail(listing); $event.preventDefault()">
+                @if (listing.photoUrl) {
+                  <img
+                    class="batch-card__photo"
+                    [src]="listing.photoUrl"
+                    [alt]="'Food photo for ' + listing.title"
+                    loading="lazy" />
+                } @else {
+                  <div class="batch-card__photo batch-card__photo--fallback" aria-hidden="true">
+                    <i [class]="categoryIcon(listing.foodCategory)"></i>
+                  </div>
+                }
+
                 <header class="batch-card__head">
                   <div class="batch-card__title">
                     <div class="batch-card__badges">
@@ -249,7 +261,31 @@
                     <span class="text-xs muted">No NGO claims yet</span>
                   }
 
-                  <span class="text-xs muted">Open details <i class="pi pi-arrow-right" aria-hidden="true"></i></span>
+                  <div class="batch-card__actions">
+                    @if (canEdit(listing)) {
+                      <p-button
+                        label="Edit"
+                        icon="pi pi-pencil"
+                        size="small"
+                        [outlined]="true"
+                        type="button"
+                        (click)="$event.stopPropagation()"
+                        (onClick)="openEditDialog(listing, $event)" />
+                    }
+                    @if (canRepost(listing)) {
+                      <p-button
+                        label="Repost"
+                        icon="pi pi-replay"
+                        size="small"
+                        [outlined]="true"
+                        type="button"
+                        (click)="$event.stopPropagation()"
+                        (onClick)="openRepostDialog(listing, $event)" />
+                    }
+                    <span class="text-xs muted">
+                      Open details <i class="pi pi-arrow-right" aria-hidden="true"></i>
+                    </span>
+                  </div>
                 </div>
               </article>
             }
@@ -353,7 +389,12 @@
     </p-tabpanels>
   </p-tabs>
 
-  <app-post-batch-dialog [(visible)]="postDialogVisible" (created)="onBatchCreated()" />
+  <app-post-batch-dialog
+    [(visible)]="postDialogVisible"
+    [editListing]="editingListing()"
+    [repostListing]="repostListing()"
+    (created)="onBatchCreated($event)"
+    (updated)="onBatchUpdated($event)" />
 
   <app-otp-handover-dialog
     [(visible)]="handoverVisible"

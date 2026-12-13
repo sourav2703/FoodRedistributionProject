@@ -26,4 +26,6 @@ public sealed record ListingDetailDto(
     string DonorName,
     string? DonorPhoneNumber,
     decimal DonorHygieneScore,
-    IReadOnlyList<DonorReservationDto> Reservations);
+    IReadOnlyList<DonorReservationDto> Reservations,
+    bool HasPhoto,
+    string? PhotoUrl);

@@ -57,6 +57,8 @@ export interface AdminAnalyticsDto {
   deactivatedAccountsCount: number;
   byCategory: CategoryBreakdownDto[];
   byListingStatus: StatusBreakdownDto[];
+  foodSavedKg: number;
+  co2PreventedKg: number;
 }
 
 /** GET /api/admin/audit-logs item — exact mirror of AuditLogDto. */

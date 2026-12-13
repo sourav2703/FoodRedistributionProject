@@ -8,7 +8,9 @@ import {
   ListingDetailDto,
   LiveFeedSort,
   LiveListingDto,
-  PublicListingDto
+  PublicImpactDto,
+  PublicListingDto,
+  UpdateListingRequest
 } from '../models/listing.models';
 
 export interface LiveFeedQuery {
@@ -73,6 +75,23 @@ export class ListingsService {
     }
 
     return this.http.get<LiveListingDto[]>('/api/listings/live', { params });
+  }
+
+  /** PUT /api/listings/{id} — edit a fully unclaimed batch owned by the donor. */
+  update(id: string, request: UpdateListingRequest): Observable<DonorListingDto> {
+    return this.http.put<DonorListingDto>(`/api/listings/${id}`, request);
+  }
+
+  /** POST /api/listings/{id}/photo — multipart food photo upload/replacement. */
+  uploadPhoto(id: string, file: File): Observable<DonorListingDto> {
+    const formData = new FormData();
+    formData.append('file', file, file.name);
+    return this.http.post<DonorListingDto>(`/api/listings/${id}/photo`, formData);
+  }
+
+  /** GET /api/listings/public/impact — anonymous CO2/kg impact counters. */
+  getPublicImpact(): Observable<PublicImpactDto> {
+    return this.http.get<PublicImpactDto>('/api/listings/public/impact');
   }
 
   /** GET /api/listings/public — anonymous Pan-India feed; never exposes donor contact data. */

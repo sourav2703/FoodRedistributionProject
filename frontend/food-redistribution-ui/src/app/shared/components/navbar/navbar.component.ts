@@ -4,9 +4,14 @@ import { MenuItem, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { MenuModule } from 'primeng/menu';
+import { PopoverModule } from 'primeng/popover';
 import { TagModule } from 'primeng/tag';
 import { AuthService } from '../../../core/auth/auth.service';
 import { UserRole } from '../../../core/models/auth.models';
+import {
+  AppNotification,
+  NotificationService
+} from '../../../core/services/notification.service';
 
 interface NavLink {
   label: string;
@@ -17,7 +22,15 @@ interface NavLink {
 @Component({
   selector: 'app-navbar',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, ButtonModule, DrawerModule, MenuModule, TagModule],
+  imports: [
+    RouterLink,
+    RouterLinkActive,
+    ButtonModule,
+    DrawerModule,
+    MenuModule,
+    PopoverModule,
+    TagModule
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './navbar.component.html',
   styleUrl: './navbar.component.css'
@@ -26,6 +39,7 @@ export class NavbarComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly messages = inject(MessageService);
+  protected readonly notifications = inject(NotificationService);
 
   protected readonly user = this.auth.currentUser;
   protected readonly drawerOpen = signal(false);
@@ -151,6 +165,53 @@ export class NavbarComponent {
       },
       error: () => this.loggingOut.set(false)
     });
+  }
+
+  protected openNotification(notification: AppNotification): void {
+    this.notifications.markRead(notification.id);
+    void this.router.navigateByUrl(notification.route);
+  }
+
+  protected unreadBadge(): string {
+    const count = this.notifications.unreadCount();
+    return count > 9 ? '9+' : String(count);
+  }
+
+  protected notificationIcon(notification: AppNotification): string {
+    switch (notification.kind) {
+      case 'new-listing':
+        return 'pi pi-bolt';
+      case 'listing-updated':
+        return 'pi pi-refresh';
+      case 'listing-expired':
+        return 'pi pi-clock';
+      case 'quality-alert':
+        return 'pi pi-exclamation-triangle';
+      default:
+        return 'pi pi-bell';
+    }
+  }
+
+  protected relativeTime(utc: string): string {
+    const then = new Date(utc).getTime();
+
+    if (!Number.isFinite(then)) {
+      return 'just now';
+    }
+
+    const seconds = Math.max(0, Math.floor((Date.now() - then) / 1000));
+
+    if (seconds < 45) {
+      return 'just now';
+    }
+    if (seconds < 3600) {
+      return `${Math.floor(seconds / 60)}m ago`;
+    }
+    if (seconds < 86400) {
+      return `${Math.floor(seconds / 3600)}h ago`;
+    }
+
+    return `${Math.floor(seconds / 86400)}d ago`;
   }
 
   protected initials(name: string | undefined): string {

@@ -25,6 +25,7 @@ import {
   LISTING_STATUS_LABELS
 } from '../../core/models/listing.models';
 import { ListingsService } from '../../core/services/listings.service';
+import { NotificationService } from '../../core/services/notification.service';
 import { SignalRService } from '../../core/services/signalr.service';
 import { CountdownTimerComponent } from '../../shared/components/countdown-timer/countdown-timer.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
@@ -77,6 +78,7 @@ export class DonorDashboardComponent implements OnDestroy {
   readonly filter = input<string | undefined>(undefined);
 
   private readonly listingsService = inject(ListingsService);
+  private readonly notificationService = inject(NotificationService);
   private readonly messages = inject(MessageService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
@@ -88,6 +90,8 @@ export class DonorDashboardComponent implements OnDestroy {
   protected readonly batchFilter = signal<BatchFilter>('all');
   protected readonly searchTerm = signal('');
   protected readonly postDialogVisible = signal(false);
+  protected readonly editingListing = signal<DonorListingDto | null>(null);
+  protected readonly repostListing = signal<DonorListingDto | null>(null);
   protected readonly handoverVisible = signal(false);
   protected readonly selectedReservation = signal<DonorReservationDto | null>(null);
 
@@ -333,12 +337,78 @@ export class DonorDashboardComponent implements OnDestroy {
   }
 
   protected openPostDialog(): void {
+    this.editingListing.set(null);
+    this.repostListing.set(null);
     this.postDialogVisible.set(true);
   }
 
-  protected onBatchCreated(): void {
+  protected canEdit(listing: DonorListingDto): boolean {
+    return (
+      listing.status === 'Available' &&
+      listing.remainingServings === listing.totalServings &&
+      this.reservedCount(listing) === 0
+    );
+  }
+
+  protected canRepost(listing: DonorListingDto): boolean {
+    return listing.status === 'Completed' || listing.status === 'Expired';
+  }
+
+  protected openEditDialog(listing: DonorListingDto, event?: Event): void {
+    event?.stopPropagation();
+
+    if (!this.canEdit(listing)) {
+      return;
+    }
+
+    this.repostListing.set(null);
+    this.editingListing.set(listing);
+    this.postDialogVisible.set(true);
+  }
+
+  protected openRepostDialog(listing: DonorListingDto, event?: Event): void {
+    event?.stopPropagation();
+
+    this.editingListing.set(null);
+    this.repostListing.set(listing);
+    this.postDialogVisible.set(true);
+  }
+
+  protected onBatchCreated(listing: DonorListingDto): void {
+    this.notificationService.addLocal(
+      'Batch published',
+      `"${listing.title}" is live for verified NGOs.`,
+      '/donor/batches'
+    );
     this.postDialogVisible.set(false);
+    this.editingListing.set(null);
+    this.repostListing.set(null);
     this.loadListings(true);
+  }
+
+  protected onBatchUpdated(listing: DonorListingDto): void {
+    this.notificationService.addLocal(
+      'Batch updated',
+      `"${listing.title}" was edited.`,
+      '/donor/batches'
+    );
+    this.postDialogVisible.set(false);
+    this.editingListing.set(null);
+    this.repostListing.set(null);
+    this.loadListings(true);
+  }
+
+  protected categoryIcon(category: DonorListingDto['foodCategory']): string {
+    switch (category) {
+      case 'Bakery':
+        return 'pi pi-star-fill';
+      case 'RawProduce':
+        return 'pi pi-sun';
+      case 'Packaged':
+        return 'pi pi-box';
+      default:
+        return 'pi pi-heart-fill';
+    }
   }
 
   protected openHandover(reservation: DonorReservationDto): void {

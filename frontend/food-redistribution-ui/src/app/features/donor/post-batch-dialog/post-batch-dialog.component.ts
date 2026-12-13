@@ -5,7 +5,9 @@ import {
   ElementRef,
   OnDestroy,
   ViewChild,
+  computed,
   inject,
+  input,
   model,
   output,
   signal
@@ -38,7 +40,8 @@ import {
   FOOD_CATEGORY_OPTIONS,
   FoodCategory,
   STORAGE_CONDITION_OPTIONS,
-  StorageCondition
+  StorageCondition,
+  UpdateListingRequest
 } from '../../../core/models/listing.models';
 import {
   LocationSearchService,
@@ -105,7 +108,22 @@ export class PostBatchDialogComponent implements OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly visible = model.required<boolean>();
+  readonly editListing = input<DonorListingDto | null>(null);
+  readonly repostListing = input<DonorListingDto | null>(null);
   readonly created = output<DonorListingDto>();
+  readonly updated = output<DonorListingDto>();
+
+  protected readonly isEditMode = computed(() => this.editListing() !== null);
+  protected readonly isRepostMode = computed(
+    () => !this.isEditMode() && this.repostListing() !== null
+  );
+  protected readonly dialogTitle = computed(() =>
+    this.isEditMode()
+      ? 'Edit surplus batch'
+      : this.isRepostMode()
+        ? 'Repost surplus batch'
+        : 'Post surplus batch'
+  );
 
   protected readonly foodCategories = [...FOOD_CATEGORY_OPTIONS];
   protected readonly storageConditions = [...STORAGE_CONDITION_OPTIONS];
@@ -117,6 +135,9 @@ export class PostBatchDialogComponent implements OnDestroy {
   protected readonly searchError = signal<string | null>(null);
   protected readonly formError = signal<string | null>(null);
   protected readonly serverErrors = signal<Record<string, string>>({});
+  protected readonly photoFile = signal<File | null>(null);
+  protected readonly photoPreview = signal<string | null>(null);
+  protected readonly photoError = signal<string | null>(null);
 
   private readonly defaultLatitude =
     this.auth.currentUser()?.latitude ?? INDIA_DEFAULT_COORDINATES.latitude;
@@ -176,9 +197,50 @@ export class PostBatchDialogComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyMap();
+    this.clearPhoto();
   }
 
   protected onShow(): void {
+    const editing = this.editListing();
+    const repost = this.repostListing();
+    const source = editing ?? repost;
+
+    if (source) {
+      const now = Date.now();
+      const existingExpiry = new Date(source.expiresAtUtc).getTime();
+      const expiry = editing
+        ? Number.isFinite(existingExpiry) && existingExpiry > now + 15 * 60 * 1000
+          ? existingExpiry
+          : now + 3 * 60 * 60 * 1000
+        : now + 3 * 60 * 60 * 1000;
+
+      this.form.reset({
+        title: source.title,
+        description: source.description,
+        foodCategory: source.foodCategory,
+        totalServings: source.totalServings,
+        storageCondition: source.storageCondition,
+        // Edit/repost never changes prepared time server-side; show "now" so validation passes.
+        preparedAt: this.toLocalInput(new Date()),
+        expiresAt: this.toLocalInput(new Date(expiry)),
+        pickupAddress: source.pickupAddress,
+        latitude: source.latitude,
+        longitude: source.longitude,
+        hygieneConfirmed: true
+      });
+      this.form.markAsPristine();
+      this.form.markAsUntouched();
+      this.formError.set(null);
+      this.serverErrors.set({});
+    } else {
+      this.resetForm();
+    }
+
+    this.clearPhoto();
+    if (editing?.photoUrl) {
+      this.photoPreview.set(editing.photoUrl);
+    }
+
     window.setTimeout(() => this.initMap(), 120);
   }
 
@@ -186,6 +248,42 @@ export class PostBatchDialogComponent implements OnDestroy {
     this.destroyMap();
     this.suggestions.set([]);
     this.searchError.set(null);
+    this.clearPhoto();
+  }
+
+  protected onPhotoSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+
+    if (!file) {
+      return;
+    }
+
+    this.photoError.set(null);
+    const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+    const allowedExtensions = ['.jpg', '.jpeg', '.png', '.webp'];
+
+    if (!allowedExtensions.includes(extension) || !file.type.startsWith('image/')) {
+      this.photoError.set('Choose a JPG, PNG or WebP food photo.');
+      return;
+    }
+
+    if (file.size <= 0 || file.size > 5 * 1024 * 1024) {
+      this.photoError.set('The food photo must be 5 MB or smaller.');
+      return;
+    }
+
+    this.revokePreview();
+    this.photoFile.set(file);
+    this.photoPreview.set(URL.createObjectURL(file));
+  }
+
+  protected removePhoto(): void {
+    this.revokePreview();
+    this.photoFile.set(null);
+    this.photoPreview.set(null);
+    this.photoError.set(null);
   }
 
   protected applyShelfLife(hours: number): void {
@@ -279,6 +377,32 @@ export class PostBatchDialogComponent implements OnDestroy {
       return;
     }
 
+    this.submitting.set(true);
+    this.formError.set(null);
+    this.serverErrors.set({});
+
+    const editing = this.editListing();
+
+    if (editing) {
+      const updateRequest: UpdateListingRequest = {
+        title: raw.title.trim(),
+        description: raw.description.trim(),
+        foodCategory: raw.foodCategory,
+        totalServings: raw.totalServings,
+        storageCondition: raw.storageCondition,
+        expiresAtUtc: expires.toISOString(),
+        pickupAddress: raw.pickupAddress.trim(),
+        latitude: raw.latitude,
+        longitude: raw.longitude
+      };
+
+      this.listings.update(editing.id, updateRequest).subscribe({
+        next: (listing) => this.finishListingSave(listing, true),
+        error: (error: unknown) => this.handleSaveError(error, 'The batch could not be updated.')
+      });
+      return;
+    }
+
     const request: CreateListingRequest = {
       title: raw.title.trim(),
       description: raw.description.trim(),
@@ -293,35 +417,67 @@ export class PostBatchDialogComponent implements OnDestroy {
       longitude: raw.longitude
     };
 
-    this.submitting.set(true);
-    this.formError.set(null);
-    this.serverErrors.set({});
-
     this.listings.create(request).subscribe({
-      next: (listing) => {
-        this.submitting.set(false);
-        this.messages.add({
-          severity: 'success',
-          summary: 'Batch published',
-          detail: `"${listing.title}" is now live for nearby NGOs.`
-        });
-        this.created.emit(listing);
-        this.visible.set(false);
-        this.resetForm();
-      },
+      next: (listing) => this.finishListingSave(listing, false),
+      error: (error: unknown) => this.handleSaveError(error, 'The batch could not be published.')
+    });
+  }
+
+  private finishListingSave(listing: DonorListingDto, edited: boolean): void {
+    const photo = this.photoFile();
+
+    if (!photo) {
+      this.completeSave(listing, edited);
+      return;
+    }
+
+    this.listings.uploadPhoto(listing.id, photo).subscribe({
+      next: (withPhoto) => this.completeSave(withPhoto, edited),
       error: (error: unknown) => {
         this.submitting.set(false);
-        const fieldErrors = validationErrors(error);
-        this.serverErrors.set(fieldErrors);
-        const message = problemMessage(error, 'The batch could not be published. Please retry.');
-        this.formError.set(message);
         this.messages.add({
-          severity: 'error',
-          summary: 'Publish failed',
-          detail: message,
-          life: 6000
+          severity: 'warn',
+          summary: 'Photo not uploaded',
+          detail: problemMessage(error, 'The batch was saved, but its photo could not be uploaded.'),
+          life: 6500
         });
+        this.completeSave(listing, edited);
       }
+    });
+  }
+
+  private completeSave(listing: DonorListingDto, edited: boolean): void {
+    this.submitting.set(false);
+
+    this.messages.add({
+      severity: 'success',
+      summary: edited ? 'Batch updated' : 'Batch published',
+      detail: edited
+        ? `"${listing.title}" was updated and stays visible to NGOs.`
+        : `"${listing.title}" is now live for nearby NGOs.`
+    });
+
+    if (edited) {
+      this.updated.emit(listing);
+    } else {
+      this.created.emit(listing);
+    }
+
+    this.visible.set(false);
+    this.resetForm();
+  }
+
+  private handleSaveError(error: unknown, fallback: string): void {
+    this.submitting.set(false);
+    const fieldErrors = validationErrors(error);
+    this.serverErrors.set(fieldErrors);
+    const message = problemMessage(error, fallback);
+    this.formError.set(message);
+    this.messages.add({
+      severity: 'error',
+      summary: 'Save failed',
+      detail: message,
+      life: 6000
     });
   }
 
@@ -347,6 +503,22 @@ export class PostBatchDialogComponent implements OnDestroy {
     this.form.markAsUntouched();
     this.formError.set(null);
     this.serverErrors.set({});
+    this.clearPhoto();
+  }
+
+  private clearPhoto(): void {
+    this.photoFile.set(null);
+    this.revokePreview();
+    this.photoPreview.set(null);
+    this.photoError.set(null);
+  }
+
+  private revokePreview(): void {
+    const preview = this.photoPreview();
+
+    if (preview?.startsWith('blob:')) {
+      URL.revokeObjectURL(preview);
+    }
   }
 
   private initMap(): void {

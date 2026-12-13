@@ -104,6 +104,9 @@ public class AdminAnalyticsService
             .Select(g => new ListingStatusCountDto(g.Key, g.Count()))
             .ToList();
 
+        var foodSavedKg = Math.Round(totalServingsRescued * 0.35, 1);
+        var co2PreventedKg = Math.Round(foodSavedKg * 2.5, 1);
+
         return new AdminAnalyticsDto(
             totalListings,
             activeListings,
@@ -117,7 +120,9 @@ public class AdminAnalyticsService
             pendingKycCount,
             deactivatedAccountsCount,
             byCategory,
-            byListingStatus);
+            byListingStatus,
+            foodSavedKg,
+            co2PreventedKg);
     }
 
     /// <summary>

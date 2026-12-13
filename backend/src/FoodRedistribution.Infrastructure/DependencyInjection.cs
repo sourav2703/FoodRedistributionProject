@@ -38,6 +38,13 @@ public static class DependencyInjection
                 Path.Combine(environment.ContentRootPath, "App_Data", "kyc-documents"));
         });
 
+        services.AddSingleton<IListingPhotoStorage>(sp =>
+        {
+            var environment = sp.GetRequiredService<IHostEnvironment>();
+            return new LocalListingPhotoStorage(
+                Path.Combine(environment.ContentRootPath, "App_Data", "listing-photos"));
+        });
+
         return services;
     }
 }

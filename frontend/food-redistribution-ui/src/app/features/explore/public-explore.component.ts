@@ -24,6 +24,7 @@ import {
   FOOD_CATEGORY_OPTIONS,
   FoodCategory,
   LiveFeedSort,
+  PublicImpactDto,
   PublicListingDto
 } from '../../core/models/listing.models';
 import { ListingsService } from '../../core/services/listings.service';
@@ -65,6 +66,7 @@ export class PublicExploreComponent implements AfterViewInit, OnDestroy {
   private readonly router = inject(Router);
 
   protected readonly listings = signal<PublicListingDto[]>([]);
+  protected readonly impact = signal<PublicImpactDto | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly viewMode = signal<ExploreView>('list');
@@ -105,6 +107,7 @@ export class PublicExploreComponent implements AfterViewInit, OnDestroy {
 
   constructor() {
     this.load();
+    this.loadImpact();
   }
 
   ngAfterViewInit(): void {
@@ -213,6 +216,26 @@ export class PublicExploreComponent implements AfterViewInit, OnDestroy {
 
   protected categoryLabel(category: FoodCategory): string {
     return FOOD_CATEGORY_LABELS[category];
+  }
+
+  protected categoryIcon(category: FoodCategory): string {
+    switch (category) {
+      case 'Bakery':
+        return 'pi pi-star-fill';
+      case 'RawProduce':
+        return 'pi pi-sun';
+      case 'Packaged':
+        return 'pi pi-box';
+      default:
+        return 'pi pi-heart-fill';
+    }
+  }
+
+  private loadImpact(): void {
+    this.listingsService.getPublicImpact().subscribe({
+      next: (impact) => this.impact.set(impact),
+      error: () => undefined
+    });
   }
 
   protected selectListing(listing: PublicListingDto): void {

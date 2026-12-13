@@ -105,6 +105,10 @@ namespace FoodRedistribution.Infrastructure.Persistence.Migrations
                     b.Property<decimal>("Longitude")
                         .HasColumnType("decimal(9,6)");
 
+                    b.Property<string>("PhotoFileName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("PickupAddress")
                         .IsRequired()
                         .HasMaxLength(500)

@@ -64,6 +64,22 @@ public class AuthController : ControllerBase
         return Ok(response);
     }
 
+    /// <summary>Emails a registration verification OTP, refusing emails that already exist.</summary>
+    [HttpPost("request-register-otp")]
+    [AllowAnonymous]
+    [EnableRateLimiting("otp-policy")]
+    [ProducesResponseType(typeof(OtpDispatchResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<OtpDispatchResponse>> RequestRegisterOtp(
+        [FromBody] RequestLoginOtpRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _authService.RequestRegisterOtpAsync(
+            request.Email,
+            cancellationToken);
+
+        return Ok(result);
+    }
+
     /// <summary>Emails a five-minute, single-use login OTP. Rate limited per IP.</summary>
     [HttpPost("request-login-otp")]
     [AllowAnonymous]

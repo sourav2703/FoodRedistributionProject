@@ -4,6 +4,7 @@ using FoodRedistribution.Application.Features.Listings;
 using FoodRedistribution.Domain.Enums;
 using FoodRedistribution.Domain.Exceptions;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FoodRedistribution.API.Controllers;
@@ -64,6 +65,88 @@ public class ListingsController : ControllerBase
             cancellationToken);
 
         return Ok(listings);
+    }
+
+    /// <summary>Anonymous environmental-impact counters for the Public Home page.</summary>
+    [HttpGet("public/impact")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(PublicImpactDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PublicImpactDto>> GetPublicImpact(
+        CancellationToken cancellationToken)
+    {
+        var impact = await _listingService.GetPublicImpactAsync(cancellationToken);
+        return Ok(impact);
+    }
+
+    /// <summary>Streams an optional listing photo; 404 when the batch has no photo.</summary>
+    [HttpGet("{id:guid}/photo")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetPhoto(Guid id, CancellationToken cancellationToken)
+    {
+        var photo = await _listingService.GetPhotoAsync(id, cancellationToken);
+
+        if (photo is null)
+        {
+            return NotFound();
+        }
+
+        Response.Headers.CacheControl = "public,max-age=3600";
+        return File(photo.Value.Content, photo.Value.ContentType);
+    }
+
+    /// <summary>Uploads or replaces the owning donor's food photo (JPG/PNG/WebP, max 5 MB).</summary>
+    [HttpPost("{id:guid}/photo")]
+    [Authorize(Roles = "FoodDonor")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    [ProducesResponseType(typeof(DonorListingDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<DonorListingDto>> UploadPhoto(
+        Guid id,
+        [FromForm] UploadListingPhotoRequest request,
+        CancellationToken cancellationToken)
+    {
+        var file = request.File;
+
+        if (file is null || file.Length <= 0)
+        {
+            throw new DomainException("Choose a food photo to upload.")
+            {
+                Code = "LISTING_PHOTO_EMPTY"
+            };
+        }
+
+        await using var stream = file.OpenReadStream();
+        var listing = await _listingService.UploadPhotoAsync(
+            CurrentUserId(),
+            id,
+            file.FileName,
+            file.ContentType,
+            stream,
+            _currentUser.IpAddress,
+            cancellationToken);
+
+        return Ok(listing);
+    }
+
+    /// <summary>Edits a completely unclaimed batch owned by the caller.</summary>
+    [HttpPut("{id:guid}")]
+    [Authorize(Roles = "FoodDonor")]
+    [ProducesResponseType(typeof(DonorListingDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<DonorListingDto>> Update(
+        Guid id,
+        [FromBody] UpdateListingRequest request,
+        CancellationToken cancellationToken)
+    {
+        var listing = await _listingService.UpdateUnclaimedAsync(
+            CurrentUserId(),
+            id,
+            request,
+            _currentUser.IpAddress,
+            cancellationToken);
+
+        return Ok(listing);
     }
 
     /// <summary>Live feed of claimable listings with Haversine distance from the NGO.</summary>

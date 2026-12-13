@@ -44,6 +44,33 @@
       </div>
     </article>
 
+    <section class="impact-grid" aria-label="Environmental impact">
+      <article class="impact-card impact-card--rescued">
+        <i class="pi pi-heart-fill" aria-hidden="true"></i>
+        <div>
+          <span>Servings rescued</span>
+          <strong>{{ data.totalServingsRescued | number }}</strong>
+          <small>Portions verified as picked up</small>
+        </div>
+      </article>
+      <article class="impact-card impact-card--food">
+        <i class="pi pi-box" aria-hidden="true"></i>
+        <div>
+          <span>Food saved</span>
+          <strong>{{ data.foodSavedKg | number: '1.0-1' }} kg</strong>
+          <small>Estimated rescued food weight</small>
+        </div>
+      </article>
+      <article class="impact-card impact-card--co2">
+        <i class="pi pi-cloud" aria-hidden="true"></i>
+        <div>
+          <span>CO₂ prevented</span>
+          <strong>{{ data.co2PreventedKg | number: '1.0-1' }} kg</strong>
+          <small>Avoided food-waste emissions</small>
+        </div>
+      </article>
+    </section>
+
     <section class="kpi-grid" aria-label="Key waste mitigation indicators">
       <button
         type="button"

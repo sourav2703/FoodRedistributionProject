@@ -146,3 +146,37 @@
     --p-card-body-padding: 1rem;
   }
 }
+
+.field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.otp-send-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #047857;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.otp-send-link:disabled {
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+.otp-label {
+  margin-top: 10px;
+}
+
+.otp-input {
+  letter-spacing: 0.42em;
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}

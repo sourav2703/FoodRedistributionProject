@@ -22,7 +22,8 @@ internal static class ApiTestHelpers
         bool includeFssai = true,
         bool includeNgoFields = true,
         string password = ApiFactory.DefaultPassword,
-        string? fullName = null)
+        string? fullName = null,
+        string? emailOtpCode = null)
     {
         var form = new MultipartFormDataContent($"----boundary-{Guid.NewGuid():N}");
 
@@ -31,6 +32,11 @@ internal static class ApiTestHelpers
         form.Add(new StringContent(password), "Password");
         form.Add(new StringContent("9876543210"), "PhoneNumber");
         form.Add(new StringContent(role), "Role");
+
+        if (!string.IsNullOrWhiteSpace(emailOtpCode))
+        {
+            form.Add(new StringContent(emailOtpCode), "EmailOtpCode");
+        }
 
         if (role == "FoodDonor" && includeFssai)
         {
@@ -50,6 +56,19 @@ internal static class ApiTestHelpers
         }
 
         return form;
+    }
+
+    /// <summary>Requests a registration OTP and returns the captured code from the fake mailer.</summary>
+    public static async Task<string> RequestRegisterOtpAsync(ApiFactory factory, string email)
+    {
+        using var client = factory.CreateClient();
+        var response = await client.PostAsJsonAsync(
+            "/api/auth/request-register-otp",
+            new { email });
+        response.EnsureSuccessStatusCode();
+
+        return factory.Emails.OtpFor(email)
+               ?? throw new InvalidOperationException("Registration OTP was not captured.");
     }
 
     public static void AddKycFile(
