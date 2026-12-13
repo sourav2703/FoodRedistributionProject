@@ -40,6 +40,32 @@ public class ListingsController : ControllerBase
         return Created($"/api/listings/{listing.Id}", listing);
     }
 
+    /// <summary>
+    /// Public Pan-India explorer feed. No login required; returns active batches without donor
+    /// phone/email or reservation OTPs, with optional distance from a lat/lng origin.
+    /// </summary>
+    [HttpGet("public")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(IReadOnlyList<PublicListingDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<PublicListingDto>>> GetPublic(
+        [FromQuery] double? lat,
+        [FromQuery] double? lng,
+        [FromQuery] FoodCategory? category,
+        [FromQuery] string? search,
+        [FromQuery] string? sortBy,
+        CancellationToken cancellationToken)
+    {
+        var listings = await _listingService.GetPublicAsync(
+            lat,
+            lng,
+            category,
+            search,
+            sortBy,
+            cancellationToken);
+
+        return Ok(listings);
+    }
+
     /// <summary>Live feed of claimable listings with Haversine distance from the NGO.</summary>
     [HttpGet("live")]
     [Authorize(Roles = "VerifiedNGO")]

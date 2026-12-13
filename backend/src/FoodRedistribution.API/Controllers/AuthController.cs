@@ -4,6 +4,7 @@ using FoodRedistribution.Application.Features.Auth;
 using FoodRedistribution.Domain.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace FoodRedistribution.API.Controllers;
 
@@ -14,20 +15,14 @@ public class AuthController : ControllerBase
 {
     private readonly AuthService _authService;
     private readonly ICurrentUserService _currentUser;
-    private readonly IWebHostEnvironment _environment;
 
     public AuthController(
         AuthService authService,
-        ICurrentUserService currentUser,
-        IWebHostEnvironment environment)
+        ICurrentUserService currentUser)
     {
         _authService = authService;
         _currentUser = currentUser;
-        _environment = environment;
     }
-
-    private bool ExposeDevOtp =>
-        _environment.IsDevelopment() || _environment.IsEnvironment("Testing");
 
     /// <summary>Multipart registration for FoodDonor or VerifiedNGO accounts, including KYC uploads.</summary>
     [HttpPost("register")]
@@ -69,9 +64,10 @@ public class AuthController : ControllerBase
         return Ok(response);
     }
 
-    /// <summary>Sends a five-minute, single-use login OTP. Development also returns a preview.</summary>
+    /// <summary>Emails a five-minute, single-use login OTP. Rate limited per IP.</summary>
     [HttpPost("request-login-otp")]
     [AllowAnonymous]
+    [EnableRateLimiting("otp-policy")]
     [ProducesResponseType(typeof(OtpDispatchResponse), StatusCodes.Status200OK)]
     public async Task<ActionResult<OtpDispatchResponse>> RequestLoginOtp(
         [FromBody] RequestLoginOtpRequest request,
@@ -79,7 +75,6 @@ public class AuthController : ControllerBase
     {
         var result = await _authService.RequestLoginOtpAsync(
             request.Email,
-            ExposeDevOtp,
             cancellationToken);
 
         return Ok(result);
@@ -101,9 +96,10 @@ public class AuthController : ControllerBase
         return Ok(response);
     }
 
-    /// <summary>Sends a five-minute password-reset OTP. Development also returns a preview.</summary>
+    /// <summary>Emails a five-minute password-reset OTP. Rate limited per IP.</summary>
     [HttpPost("forgot-password")]
     [AllowAnonymous]
+    [EnableRateLimiting("otp-policy")]
     [ProducesResponseType(typeof(OtpDispatchResponse), StatusCodes.Status200OK)]
     public async Task<ActionResult<OtpDispatchResponse>> ForgotPassword(
         [FromBody] ForgotPasswordRequest request,
@@ -111,7 +107,6 @@ public class AuthController : ControllerBase
     {
         var result = await _authService.ForgotPasswordAsync(
             request.Email,
-            ExposeDevOtp,
             cancellationToken);
 
         return Ok(result);

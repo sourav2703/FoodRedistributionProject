@@ -48,10 +48,9 @@ public sealed class ResetPasswordRequest
 }
 
 /// <summary>
-/// Result of dispatching an email OTP. <paramref name="DevOtpPreview"/> is populated in
-/// Development/Testing only so the local demo and viva can proceed without paid SMS/SMTP.
+/// Result of dispatching an email OTP. The code itself is never returned by the API; it is
+/// delivered only through <c>IEmailService</c>.
 /// </summary>
 public sealed record OtpDispatchResponse(
     bool Sent,
-    string? DevOtpPreview,
     DateTime ExpiresAtUtc);

@@ -5,12 +5,13 @@
         Snapshot of surplus recovery, KYC health and listing lifecycle.
       </p>
       <p-button
-        label="Export CSV"
+        label="Export Excel (.xlsx)"
         icon="pi pi-download"
         severity="secondary"
         [outlined]="true"
+        [loading]="exporting()"
         type="button"
-        (onClick)="exportCsv()" />
+        (onClick)="exportExcel()" />
     </div>
 
     <article class="hero-card animate__animated animate__fadeInUp" aria-label="Waste mitigation summary">

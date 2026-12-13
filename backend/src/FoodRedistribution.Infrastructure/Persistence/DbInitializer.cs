@@ -44,6 +44,7 @@ public class DbInitializer
     private readonly IPasswordHasher _passwordHasher;
     private readonly IFileStorageService _fileStorage;
     private readonly IDateTimeProvider _clock;
+    private readonly bool _includeDemoData;
 
     public DbInitializer(
         AppDbContext db,
@@ -57,23 +58,36 @@ public class DbInitializer
         _fileStorage = fileStorage;
         _clock = clock;
 
-        // Retained so existing bootstrapping/tests keep the same constructor shape; demo
-        // passwords are now fixed Development constants rather than configuration values.
-        _ = configuration;
+        // Development sets Seed:IncludeDemoData=false so every dashboard starts from real,
+        // genuine activity. Tests and older configurations that omit the key keep the demo set.
+        _includeDemoData = configuration.GetValue<bool?>("Seed:IncludeDemoData") ?? true;
     }
 
-    /// <returns><c>true</c> when demo data was created; <c>false</c> when it already existed.</returns>
+    /// <returns><c>true</c> when seed rows were created; <c>false</c> when they already existed.</returns>
     public async Task<bool> SeedAsync(CancellationToken cancellationToken = default)
     {
         var now = _clock.UtcNow;
 
-        // Passwords are resolved lazily, only when a missing demo account actually has to be
-        // created, so an already-complete database still boots without the seed secrets.
+        // The default Admin is always provisioned, regardless of the demo-data switch.
         var admin = await EnsureUserAsync(
             AdminEmail,
             () => BuildAdmin(AdminDemoPassword),
             cancellationToken);
+        SyncDemoPassword(admin, AdminDemoPassword);
 
+        if (!_includeDemoData)
+        {
+            if (!_db.ChangeTracker.HasChanges())
+            {
+                return false;
+            }
+
+            await _db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+
+        // Passwords are resolved lazily, only when a missing demo account actually has to be
+        // created, so an already-complete database still boots without the seed secrets.
         var donor1 = await EnsureUserAsync(
             Donor1Email,
             () => BuildDonor(
@@ -198,7 +212,6 @@ public class DbInitializer
 
         // Databases seeded by earlier sprints may hold a different password hash (or a hash from
         // stale user-secrets). Re-align every demo account with the fixed local credentials.
-        SyncDemoPassword(admin, AdminDemoPassword);
         SyncDemoPassword(donor1, DonorDemoPassword);
         SyncDemoPassword(donor2, DonorDemoPassword);
         SyncDemoPassword(ngo1, NgoDemoPassword);
@@ -445,7 +458,7 @@ public class DbInitializer
 
     private User BuildAdmin(string password) => new()
     {
-        FullName = "Kolkata Food Rescue Administrator",
+        FullName = "Food Rescue India Administrator",
         Email = AdminEmail,
         PasswordHash = _passwordHasher.Hash(password),
         PhoneNumber = "+919810000001",

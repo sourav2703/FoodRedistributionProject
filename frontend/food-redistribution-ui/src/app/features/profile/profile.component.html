@@ -145,7 +145,7 @@
 
         @if (hasCoordinates()) {
           <p class="text-sm muted profile-coordinates">
-            Registered Kolkata coordinates:
+            Registered coordinates:
             <strong>{{ coordinates(user) }}</strong>
           </p>
           <app-location-mini-map
@@ -287,13 +287,36 @@
 
         <div class="form-field edit-grid__wide">
           <label for="editAddress">Street address</label>
+          <input
+            pInputText
+            type="search"
+            class="edit-address-search"
+            placeholder="Search an address or landmark across India…"
+            aria-label="Search for an address"
+            (input)="onEditAddressSearch($event)"
+            (keydown.enter)="$event.preventDefault()" />
+          @if (editSearching()) {
+            <span class="text-xs muted">Searching addresses…</span>
+          }
+          @if (editSuggestions().length) {
+            <ul class="location-suggestions">
+              @for (suggestion of editSuggestions(); track suggestion.id) {
+                <li>
+                  <button type="button" (click)="selectEditSuggestion(suggestion)">
+                    <i class="pi pi-map-marker" aria-hidden="true"></i>
+                    <span>{{ suggestion.label }}</span>
+                  </button>
+                </li>
+              }
+            </ul>
+          }
           <textarea
             pTextarea
             id="editAddress"
             formControlName="address"
             rows="2"
             maxlength="500"
-            placeholder="Building, street, area, Kolkata"></textarea>
+            placeholder="Building, street, area, city"></textarea>
           @if (editServerError('address'); as message) {
             <span class="field-error">{{ message }}</span>
           }

@@ -45,12 +45,12 @@
 
     <div class="audit-toolbar__actions">
       <p-button
-        label="Export CSV"
+        label="Export Excel (.xlsx)"
         icon="pi pi-download"
         severity="secondary"
         [outlined]="true"
         [loading]="exporting()"
-        (onClick)="exportCsv()" />
+        (onClick)="exportExcel()" />
       <p-button
         label="Reset"
         icon="pi pi-filter-slash"

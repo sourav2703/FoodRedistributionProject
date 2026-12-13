@@ -96,6 +96,28 @@ export interface LiveListingDto {
   distanceKm: number | null;
 }
 
+/**
+ * Anonymous Pan-India explorer item (GET /api/listings/public). Deliberately excludes donor
+ * contact details and reservation OTPs.
+ */
+export interface PublicListingDto {
+  id: string;
+  title: string;
+  foodCategory: FoodCategory;
+  status: ListingStatus;
+  totalServings: number;
+  remainingServings: number;
+  pickupAddress: string;
+  latitude: number;
+  longitude: number;
+  expiresAtUtc: string;
+  donorId: string;
+  donorName: string;
+  donorHygieneScore: number;
+  hygieneConfirmed: boolean;
+  distanceKm: number | null;
+}
+
 /** Backwards-compatible alias used by earlier sprints. */
 export type ListingFeedItemDto = LiveListingDto;
 

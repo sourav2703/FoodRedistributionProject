@@ -1,6 +1,7 @@
 using FoodRedistribution.Application.Common.Interfaces;
 using FoodRedistribution.Application.Common.Models;
 using FoodRedistribution.Application.DTOs.Admin;
+using FoodRedistribution.Domain.Entities;
 using FoodRedistribution.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
@@ -135,6 +136,46 @@ public class AdminAnalyticsService
         page = page < 1 ? 1 : page;
         pageSize = pageSize < 1 ? DefaultPageSize : Math.Min(pageSize, MaxPageSize);
 
+        var query = BuildAuditQuery(action, entityType, search);
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var rows = await query
+            .OrderByDescending(a => a.CreatedAtUtc)
+            .ThenByDescending(a => a.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        var items = await ProjectAuditLogsAsync(rows, cancellationToken);
+
+        return new PagedResult<AuditLogDto>(items, totalCount, page, pageSize);
+    }
+
+    /// <summary>
+    /// Unpaged, filtered audit rows for the Excel export. Capped so a runaway export cannot
+    /// exhaust memory; 10,000 rows is far above the dissertation-scale dataset.
+    /// </summary>
+    public async Task<IReadOnlyList<AuditLogDto>> GetAuditLogsForExportAsync(
+        string? action,
+        string? entityType,
+        string? search,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = await BuildAuditQuery(action, entityType, search)
+            .OrderByDescending(a => a.CreatedAtUtc)
+            .ThenByDescending(a => a.Id)
+            .Take(10_000)
+            .ToListAsync(cancellationToken);
+
+        return await ProjectAuditLogsAsync(rows, cancellationToken);
+    }
+
+    private IQueryable<AuditLog> BuildAuditQuery(
+        string? action,
+        string? entityType,
+        string? search)
+    {
         var query = _db.AuditLogs.AsNoTracking().AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(action))
@@ -163,15 +204,13 @@ public class AdminAnalyticsService
                     (u.FullName.ToLower().Contains(term) || u.Email.ToLower().Contains(term)))));
         }
 
-        var totalCount = await query.CountAsync(cancellationToken);
+        return query;
+    }
 
-        var rows = await query
-            .OrderByDescending(a => a.CreatedAtUtc)
-            .ThenByDescending(a => a.Id)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(cancellationToken);
-
+    private async Task<List<AuditLogDto>> ProjectAuditLogsAsync(
+        List<AuditLog> rows,
+        CancellationToken cancellationToken)
+    {
         var actorIds = rows
             .Where(a => a.ActorUserId.HasValue)
             .Select(a => a.ActorUserId!.Value)
@@ -189,7 +228,7 @@ public class AdminAnalyticsService
                     u => (u.FullName, u.Email),
                     cancellationToken);
 
-        var items = rows
+        return rows
             .Select(a =>
             {
                 (string Name, string Email)? actor = a.ActorUserId.HasValue &&
@@ -212,8 +251,6 @@ public class AdminAnalyticsService
                     a.CreatedAtUtc);
             })
             .ToList();
-
-        return new PagedResult<AuditLogDto>(items, totalCount, page, pageSize);
     }
 
     /// <summary>

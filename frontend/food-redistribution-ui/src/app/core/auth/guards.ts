@@ -55,14 +55,17 @@ export const verifiedGuard: CanActivateFn = () => {
   return true;
 };
 
-/** Sends already-signed-in users away from /login and /register. */
+/** Sends already-signed-in users away from /login and /register to their role dashboard. */
 export const guestGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   const router = inject(Router);
 
-  if (!auth.isAuthenticated() || !auth.currentUser()) {
+  if (!auth.isAuthenticated()) {
     return true;
   }
 
-  return router.createUrlTree([auth.defaultRouteFor()]);
+  // A token without a loaded profile (bootstrap edge case) still counts as signed in; the
+  // verification screen fetches /me and routes onward once the profile is known.
+  const destination = auth.currentUser() ? auth.defaultRouteFor() : '/verification-status';
+  return router.createUrlTree([destination]);
 };

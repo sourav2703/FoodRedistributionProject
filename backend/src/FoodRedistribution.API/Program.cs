@@ -1,5 +1,7 @@
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 using FluentValidation.AspNetCore;
 using FoodRedistribution.API.Authorization;
 using FoodRedistribution.API.Hubs;
@@ -15,6 +17,7 @@ using FoodRedistribution.Infrastructure.Identity;
 using FoodRedistribution.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -52,6 +55,39 @@ try
 
     builder.Services.AddFluentValidationAutoValidation();
 
+    // Protects the free Gmail SMTP quota: at most three OTP requests per IP in five minutes.
+    builder.Services.AddRateLimiter(options =>
+    {
+        options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+        options.AddPolicy("otp-policy", httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 3,
+                    Window = TimeSpan.FromMinutes(5),
+                    QueueLimit = 0,
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst
+                }));
+
+        options.OnRejected = async (context, cancellationToken) =>
+        {
+            context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            context.HttpContext.Response.ContentType = "application/json";
+
+            await context.HttpContext.Response.WriteAsync(
+                JsonSerializer.Serialize(new
+                {
+                    status = StatusCodes.Status429TooManyRequests,
+                    title = "Too many OTP requests",
+                    detail = "Please wait a few minutes before requesting another one-time code.",
+                    code = "OTP_RATE_LIMITED"
+                }),
+                cancellationToken);
+        };
+    });
+
     builder.Services.AddSignalR()
         .AddJsonProtocol(options =>
         {
@@ -61,6 +97,7 @@ try
         });
 
     builder.Services.AddScoped<IRealTimeNotifier, SignalRRealTimeNotifier>();
+    builder.Services.AddSingleton<ExcelExportService>();
 
     // The expiry worker is disabled under the integration test host, where it would race
     // with tests that deliberately create overdue rows.
@@ -196,6 +233,7 @@ try
     }
 
     app.UseCors("AngularClient");
+    app.UseRateLimiter();
     app.UseAuthentication();
     app.UseMiddleware<ActiveAccountMiddleware>();
     app.UseAuthorization();

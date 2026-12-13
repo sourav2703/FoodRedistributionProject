@@ -5,21 +5,25 @@ export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    redirectTo: 'login'
+    loadComponent: () =>
+      import('./features/explore/public-explore.component').then(
+        (m) => m.PublicExploreComponent
+      ),
+    title: 'Live surplus food across India · Food Rescue India'
   },
   {
     path: 'login',
     canActivate: [guestGuard],
     loadComponent: () =>
       import('./features/auth/login/login.component').then((m) => m.LoginComponent),
-    title: 'Sign in · Food Rescue Kolkata'
+    title: 'Sign in · Food Rescue India'
   },
   {
     path: 'register',
     canActivate: [guestGuard],
     loadComponent: () =>
       import('./features/auth/register/register.component').then((m) => m.RegisterComponent),
-    title: 'Create account · Food Rescue Kolkata'
+    title: 'Create account · Food Rescue India'
   },
   {
     path: 'verification-status',
@@ -28,14 +32,14 @@ export const routes: Routes = [
       import('./features/auth/verification-status/verification-status.component').then(
         (m) => m.VerificationStatusComponent
       ),
-    title: 'Verification status · Food Rescue Kolkata'
+    title: 'Verification status · Food Rescue India'
   },
   {
     path: 'profile',
     canActivate: [authGuard],
     loadComponent: () =>
       import('./features/profile/profile.component').then((m) => m.ProfileComponent),
-    title: 'My profile & KYC · Food Rescue Kolkata'
+    title: 'My profile & KYC · Food Rescue India'
   },
   {
     path: 'listings/:id',
@@ -44,7 +48,7 @@ export const routes: Routes = [
       import('./features/listings/listing-detail-page.component').then(
         (m) => m.ListingDetailPageComponent
       ),
-    title: 'Surplus batch · Food Rescue Kolkata'
+    title: 'Surplus batch · Food Rescue India'
   },
   {
     path: 'pickups/:id',
@@ -54,7 +58,7 @@ export const routes: Routes = [
       import('./features/pickups/pickup-detail-page.component').then(
         (m) => m.PickupDetailPageComponent
       ),
-    title: 'Pickup details · Food Rescue Kolkata'
+    title: 'Pickup details · Food Rescue India'
   },
 
   /* --------------------------------------------------------------- NGO */
@@ -69,7 +73,7 @@ export const routes: Routes = [
     data: { roles: ['VerifiedNGO'], section: 'live' },
     loadComponent: () =>
       import('./features/ngo/ngo-dashboard.component').then((m) => m.NgoDashboardComponent),
-    title: 'All live surplus · Food Rescue Kolkata'
+    title: 'All live surplus · Food Rescue India'
   },
   {
     path: 'ngo/pickups',
@@ -77,7 +81,7 @@ export const routes: Routes = [
     data: { roles: ['VerifiedNGO'], section: 'pickups' },
     loadComponent: () =>
       import('./features/ngo/ngo-dashboard.component').then((m) => m.NgoDashboardComponent),
-    title: 'My pickups · Food Rescue Kolkata'
+    title: 'My pickups · Food Rescue India'
   },
 
   /* ------------------------------------------------------------- Donor */
@@ -94,7 +98,7 @@ export const routes: Routes = [
       import('./features/donor/donor-dashboard.component').then(
         (m) => m.DonorDashboardComponent
       ),
-    title: 'My batches · Food Rescue Kolkata'
+    title: 'My batches · Food Rescue India'
   },
   {
     path: 'donor/handovers',
@@ -104,7 +108,7 @@ export const routes: Routes = [
       import('./features/donor/donor-dashboard.component').then(
         (m) => m.DonorDashboardComponent
       ),
-    title: 'Pending handovers · Food Rescue Kolkata'
+    title: 'Pending handovers · Food Rescue India'
   },
 
   /* ------------------------------------------------------------- Admin */
@@ -119,7 +123,7 @@ export const routes: Routes = [
     data: { roles: ['Admin'], section: 'analytics' },
     loadComponent: () =>
       import('./features/admin/admin-dashboard.component').then((m) => m.AdminDashboardComponent),
-    title: 'Analytics · Food Rescue Kolkata'
+    title: 'Analytics · Food Rescue India'
   },
   {
     path: 'admin/listings',
@@ -127,7 +131,7 @@ export const routes: Routes = [
     data: { roles: ['Admin'], section: 'listings' },
     loadComponent: () =>
       import('./features/admin/admin-dashboard.component').then((m) => m.AdminDashboardComponent),
-    title: 'All listings · Food Rescue Kolkata'
+    title: 'All listings · Food Rescue India'
   },
   {
     path: 'admin/accounts',
@@ -135,7 +139,7 @@ export const routes: Routes = [
     data: { roles: ['Admin'], section: 'accounts' },
     loadComponent: () =>
       import('./features/admin/admin-dashboard.component').then((m) => m.AdminDashboardComponent),
-    title: 'KYC & accounts · Food Rescue Kolkata'
+    title: 'KYC & accounts · Food Rescue India'
   },
   {
     path: 'admin/audit-logs',
@@ -143,17 +147,17 @@ export const routes: Routes = [
     data: { roles: ['Admin'], section: 'audit' },
     loadComponent: () =>
       import('./features/admin/admin-dashboard.component').then((m) => m.AdminDashboardComponent),
-    title: 'Audit logs · Food Rescue Kolkata'
+    title: 'Audit logs · Food Rescue India'
   },
 
   {
     path: 'unauthorized',
     canActivate: [authGuard],
     loadComponent: () => import('./features/errors/unauthorized.component').then((m) => m.UnauthorizedComponent),
-    title: 'Unauthorized · Food Rescue Kolkata'
+    title: 'Unauthorized · Food Rescue India'
   },
   {
     path: '**',
-    redirectTo: 'login'
+    redirectTo: ''
   }
 ];

@@ -5,6 +5,7 @@ import {
   computed,
   inject,
   input,
+  signal,
   viewChild
 } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
@@ -24,7 +25,10 @@ import {
 } from 'chart.js';
 import { ChartModule, UIChart } from 'primeng/chart';
 import { ButtonModule } from 'primeng/button';
+import { MessageService } from 'primeng/api';
+import { problemMessage } from '../../core/http/problem-details.util';
 import { AdminAnalyticsDto } from '../../core/models/admin.models';
+import { AdminService } from '../../core/services/admin.service';
 import {
   FOOD_CATEGORY_LABELS,
   LISTING_STATUS_LABELS,
@@ -68,8 +72,12 @@ export class AdminAnalyticsComponent implements OnDestroy {
   readonly error = input<string | null>(null);
 
   private readonly router = inject(Router);
+  private readonly admin = inject(AdminService);
+  private readonly messages = inject(MessageService);
   private readonly categoryChart = viewChild<UIChart>('categoryChart');
   private readonly statusChart = viewChild<UIChart>('statusChart');
+
+  protected readonly exporting = signal(false);
 
   protected readonly barData = computed<ChartData<'bar'>>(() => {
     const categories = this.analytics()?.byCategory ?? [];
@@ -228,57 +236,46 @@ export class AdminAnalyticsComponent implements OnDestroy {
     }).join(' · ');
   }
 
-  /** Client-side CSV of the KPI snapshot plus the per-category servings split. */
-  protected exportCsv(): void {
-    const data = this.analytics();
-
-    if (!data) {
+  /** Downloads the backend's styled, multi-sheet .xlsx workbook. */
+  protected exportExcel(): void {
+    if (this.exporting()) {
       return;
     }
 
-    const rows: string[][] = [
-      ['Food Rescue Kolkata - waste mitigation analytics'],
-      ['Generated at (UTC)', new Date().toISOString()],
-      [],
-      ['Metric', 'Value'],
-      ['Total listings', String(data.totalListings)],
-      ['Active listings', String(data.activeListings)],
-      ['Servings posted', String(data.totalServingsPosted)],
-      ['Servings rescued', String(data.totalServingsRescued)],
-      ['Servings expired', String(data.totalServingsExpired)],
-      ['Waste mitigation rate (%)', String(this.clampRate(data.wasteMitigationRatePercent))],
-      ['Stale quality alerts', String(data.staleQualityFlagsCount)],
-      ['Approved donors', String(data.approvedDonors)],
-      ['Approved NGOs', String(data.approvedNgos)],
-      ['Pending KYC approvals', String(data.pendingKycCount)],
-      ['Deactivated accounts', String(data.deactivatedAccountsCount)],
-      [],
-      ['Food category', 'Servings posted', 'Servings rescued', 'Servings expired'],
-      ...data.byCategory.map((entry) => [
-        FOOD_CATEGORY_LABELS[entry.category],
-        String(entry.servingsPosted),
-        String(entry.servingsRescued),
-        String(entry.servingsExpired)
-      ])
-    ];
+    this.exporting.set(true);
+    this.admin.getAnalyticsExcel().subscribe({
+      next: (blob) => {
+        this.exporting.set(false);
+        const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+        this.download(blob, `FoodRescueIndia-Analytics-${stamp}.xlsx`);
+        this.messages.add({
+          severity: 'success',
+          summary: 'Excel exported',
+          detail: 'The multi-sheet analytics workbook was downloaded.',
+          life: 4000
+        });
+      },
+      error: (error: unknown) => {
+        this.exporting.set(false);
+        this.messages.add({
+          severity: 'error',
+          summary: 'Export failed',
+          detail: problemMessage(error, 'The Excel workbook could not be generated.'),
+          life: 6000
+        });
+      }
+    });
+  }
 
-    const csv = rows
-      .map((row) => row.map((value) => this.csvCell(value)).join(','))
-      .join('\r\n');
-
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  private download(blob: Blob, fileName: string): void {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = 'food-rescue-analytics.csv';
+    anchor.download = fileName;
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
-  private csvCell(value: string): string {
-    return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
   }
 
   private destroyChart(chart: UIChart | undefined): void {

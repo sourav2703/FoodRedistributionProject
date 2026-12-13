@@ -21,7 +21,7 @@ import { SelectModule } from 'primeng/select';
 import { TabsModule } from 'primeng/tabs';
 import { AuthService } from '../../core/auth/auth.service';
 import { problemMessage } from '../../core/http/problem-details.util';
-import { KOLKATA_DEFAULT_COORDINATES } from '../../core/models/auth.models';
+import { INDIA_DEFAULT_COORDINATES } from '../../core/models/auth.models';
 import {
   FOOD_CATEGORY_LABELS,
   FOOD_CATEGORY_OPTIONS,
@@ -91,9 +91,9 @@ export class NgoDashboardComponent implements OnDestroy {
 
   private readonly savedOrigin: GeoOrigin = {
     latitude:
-      this.auth.currentUser()?.latitude ?? KOLKATA_DEFAULT_COORDINATES.latitude,
+      this.auth.currentUser()?.latitude ?? INDIA_DEFAULT_COORDINATES.latitude,
     longitude:
-      this.auth.currentUser()?.longitude ?? KOLKATA_DEFAULT_COORDINATES.longitude
+      this.auth.currentUser()?.longitude ?? INDIA_DEFAULT_COORDINATES.longitude
   };
 
   protected readonly liveListings = signal<LiveListingDto[]>([]);
@@ -182,7 +182,7 @@ export class NgoDashboardComponent implements OnDestroy {
   });
 
   protected readonly originLabel = computed(() =>
-    this.useGps() ? 'Using browser GPS' : 'Using saved Kolkata location'
+    this.useGps() ? 'Using browser GPS' : 'Using saved location'
   );
 
   private feedRequestId = 0;
@@ -325,7 +325,7 @@ export class NgoDashboardComponent implements OnDestroy {
       this.messages.add({
         severity: 'warn',
         summary: 'GPS unavailable',
-        detail: 'This browser cannot access your location. Using your saved Kolkata coordinates.',
+        detail: 'This browser cannot access your location. Using your saved coordinates.',
         life: 6000
       });
       return;
@@ -358,7 +358,7 @@ export class NgoDashboardComponent implements OnDestroy {
         this.messages.add({
           severity: 'warn',
           summary: 'GPS permission denied',
-          detail: 'Falling back to your saved Kolkata coordinates for distances.',
+          detail: 'Falling back to your saved coordinates for distances.',
           life: 6000
         });
         this.loadFeed(true);

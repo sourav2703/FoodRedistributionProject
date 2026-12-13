@@ -3,6 +3,7 @@ using FoodRedistribution.Application.Common.Models;
 using FoodRedistribution.Application.DTOs.Admin;
 using FoodRedistribution.Application.DTOs.Auth;
 using FoodRedistribution.Application.Features.Admin;
+using FoodRedistribution.API.Services;
 using FoodRedistribution.Domain.Enums;
 using FoodRedistribution.Domain.Exceptions;
 using Microsoft.AspNetCore.Authorization;
@@ -19,20 +20,26 @@ public class AdminController : ControllerBase
 {
     private const string AdminRole = "Admin";
 
+    private const string XlsxContentType =
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
     private readonly AdminAccountService _adminAccountService;
     private readonly AdminAnalyticsService _adminAnalyticsService;
     private readonly AdminListingService _adminListingService;
+    private readonly ExcelExportService _excelExportService;
     private readonly ICurrentUserService _currentUser;
 
     public AdminController(
         AdminAccountService adminAccountService,
         AdminAnalyticsService adminAnalyticsService,
         AdminListingService adminListingService,
+        ExcelExportService excelExportService,
         ICurrentUserService currentUser)
     {
         _adminAccountService = adminAccountService;
         _adminAnalyticsService = adminAnalyticsService;
         _adminListingService = adminListingService;
+        _excelExportService = excelExportService;
         _currentUser = currentUser;
     }
 
@@ -176,6 +183,45 @@ public class AdminController : ControllerBase
             cancellationToken);
 
         return Ok(logs);
+    }
+
+    /// <summary>Styled multi-sheet Excel workbook of the analytics snapshot and every listing.</summary>
+    [HttpGet("/api/admin/analytics/export-excel")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ExportAnalyticsExcel(CancellationToken cancellationToken)
+    {
+        var analytics = await _adminAnalyticsService.GetAnalyticsAsync(cancellationToken);
+        var listings = await _adminListingService.GetListingsAsync(
+            status: null,
+            category: null,
+            search: null,
+            cancellationToken: cancellationToken);
+
+        var workbook = _excelExportService.BuildAnalyticsWorkbook(analytics, listings);
+        var fileName = $"FoodRescueIndia-Analytics-{DateTime.UtcNow:yyyyMMdd}.xlsx";
+
+        return File(workbook, XlsxContentType, fileName);
+    }
+
+    /// <summary>Styled Excel workbook of the current audit-log filters.</summary>
+    [HttpGet("/api/admin/audit-logs/export-excel")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ExportAuditLogsExcel(
+        [FromQuery] string? action,
+        [FromQuery] string? entityType,
+        [FromQuery] string? search,
+        CancellationToken cancellationToken)
+    {
+        var logs = await _adminAnalyticsService.GetAuditLogsForExportAsync(
+            action,
+            entityType,
+            search,
+            cancellationToken);
+
+        var workbook = _excelExportService.BuildAuditLogWorkbook(logs);
+        var fileName = $"FoodRescueIndia-AuditLogs-{DateTime.UtcNow:yyyyMMdd}.xlsx";
+
+        return File(workbook, XlsxContentType, fileName);
     }
 
     private Guid CurrentAdminId() =>

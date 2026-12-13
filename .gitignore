@@ -93,3 +93,11 @@ Desktop.ini
 
 # Serilog rolling files
 backend/src/FoodRedistribution.API/logs/
+
+**/appsettings.Development.json
+
+**/appsettings.Development.json
+
+**/appsettings.Development.json
+
+**/App_Data/

@@ -2,6 +2,7 @@ import {
   AfterViewChecked,
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   OnDestroy,
   OnInit,
@@ -12,6 +13,8 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DecimalPipe } from '@angular/common';
+import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   FormBuilder,
@@ -32,10 +35,14 @@ import * as L from 'leaflet';
 import { AuthService } from '../../core/auth/auth.service';
 import { problemMessage, validationErrors } from '../../core/http/problem-details.util';
 import {
-  KOLKATA_DEFAULT_COORDINATES,
+  INDIA_DEFAULT_COORDINATES,
   UserProfileDto,
   VerificationDocumentDto
 } from '../../core/models/auth.models';
+import {
+  LocationSearchService,
+  LocationSuggestion
+} from '../../core/services/location-search.service';
 import { LocationMiniMapComponent } from '../../shared/components/location-mini-map/location-mini-map.component';
 import { formatIst } from '../../shared/utils/date.util';
 import { hygieneOutOfFive, toHundredScale } from '../../shared/utils/hygiene.util';
@@ -80,6 +87,8 @@ export class ProfileComponent implements OnInit, OnDestroy, AfterViewChecked {
   private readonly fb = inject(FormBuilder);
   private readonly messages = inject(MessageService);
   private readonly confirmation = inject(ConfirmationService);
+  private readonly locationSearch = inject(LocationSearchService);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly profile = signal<UserProfileDto | null>(this.auth.currentUser());
   protected readonly loading = signal(false);
@@ -89,6 +98,8 @@ export class ProfileComponent implements OnInit, OnDestroy, AfterViewChecked {
   protected readonly savingProfile = signal(false);
   protected readonly editError = signal<string | null>(null);
   protected readonly editServerErrors = signal<Record<string, string>>({});
+  protected readonly editSearching = signal(false);
+  protected readonly editSuggestions = signal<LocationSuggestion[]>([]);
 
   protected readonly passwordVisible = signal(false);
   protected readonly savingPassword = signal(false);
@@ -117,8 +128,8 @@ export class ProfileComponent implements OnInit, OnDestroy, AfterViewChecked {
   protected readonly editForm = this.fb.nonNullable.group({
     phoneNumber: ['', [Validators.required, Validators.maxLength(20)]],
     address: ['', [Validators.maxLength(500)]],
-    latitude: [KOLKATA_DEFAULT_COORDINATES.latitude as number, [Validators.required]],
-    longitude: [KOLKATA_DEFAULT_COORDINATES.longitude as number, [Validators.required]],
+    latitude: [INDIA_DEFAULT_COORDINATES.latitude as number, [Validators.required]],
+    longitude: [INDIA_DEFAULT_COORDINATES.longitude as number, [Validators.required]],
     distributingAgencyName: ['', [Validators.maxLength(200)]],
     maxServingCapacity: [0, [Validators.min(1)]]
   });
@@ -137,6 +148,24 @@ export class ProfileComponent implements OnInit, OnDestroy, AfterViewChecked {
   private editMap: L.Map | null = null;
   private editMarker: L.Marker | null = null;
   private mapInitialised = false;
+  private editMapUsesCountryDefault = false;
+  private readonly addressTerms = new Subject<string>();
+
+  constructor() {
+    this.addressTerms
+      .pipe(
+        debounceTime(450),
+        distinctUntilChanged(),
+        switchMap((term) =>
+          this.locationSearch.search(term).pipe(catchError(() => of([] as LocationSuggestion[])))
+        ),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((results) => {
+        this.editSearching.set(false);
+        this.editSuggestions.set(results);
+      });
+  }
 
   ngOnInit(): void {
     this.refresh();
@@ -246,11 +275,14 @@ export class ProfileComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.editServerErrors.set({});
     this.savingProfile.set(false);
     this.mapInitialised = false;
+    this.editMapUsesCountryDefault = profile.latitude == null;
+    this.editSearching.set(false);
+    this.editSuggestions.set([]);
     this.editForm.reset({
       phoneNumber: profile.phoneNumber ?? '',
       address: profile.address ?? '',
-      latitude: profile.latitude ?? KOLKATA_DEFAULT_COORDINATES.latitude,
-      longitude: profile.longitude ?? KOLKATA_DEFAULT_COORDINATES.longitude,
+      latitude: profile.latitude ?? INDIA_DEFAULT_COORDINATES.latitude,
+      longitude: profile.longitude ?? INDIA_DEFAULT_COORDINATES.longitude,
       distributingAgencyName: profile.distributingAgencyName ?? '',
       maxServingCapacity: profile.maxServingCapacity ?? 0
     });
@@ -260,6 +292,33 @@ export class ProfileComponent implements OnInit, OnDestroy, AfterViewChecked {
   protected onEditHide(): void {
     this.destroyMap();
     this.mapInitialised = false;
+    this.editSearching.set(false);
+    this.editSuggestions.set([]);
+  }
+
+  /** Debounced Photon/Nominatim address search for the edit dialog. */
+  protected onEditAddressSearch(event: Event): void {
+    const value = (event.target as HTMLInputElement).value.trim();
+    this.editSearching.set(value.length >= 3);
+    this.addressTerms.next(value);
+  }
+
+  protected selectEditSuggestion(suggestion: LocationSuggestion): void {
+    const latitude = Number(suggestion.latitude.toFixed(6));
+    const longitude = Number(suggestion.longitude.toFixed(6));
+
+    this.editForm.patchValue({
+      address: suggestion.address.slice(0, 500),
+      latitude,
+      longitude
+    });
+    this.editForm.controls.address.markAsDirty();
+    this.editForm.controls.latitude.markAsDirty();
+    this.editForm.controls.longitude.markAsDirty();
+    this.editMapUsesCountryDefault = false;
+    this.editSuggestions.set([]);
+    this.editSearching.set(false);
+    this.focusMap(latitude, longitude);
   }
 
   protected useEditGps(): void {
@@ -277,6 +336,7 @@ export class ProfileComponent implements OnInit, OnDestroy, AfterViewChecked {
         const latitude = Number(position.coords.latitude.toFixed(6));
         const longitude = Number(position.coords.longitude.toFixed(6));
         this.editForm.patchValue({ latitude, longitude });
+        this.editMapUsesCountryDefault = false;
         this.focusMap(latitude, longitude);
 
         this.messages.add({
@@ -466,7 +526,11 @@ export class ProfileComponent implements OnInit, OnDestroy, AfterViewChecked {
     const latitude = this.editForm.controls.latitude.value;
     const longitude = this.editForm.controls.longitude.value;
 
-    const map = L.map(host, { center: [latitude, longitude], zoom: 15, zoomControl: true });
+    const map = L.map(host, {
+      center: [latitude, longitude],
+      zoom: this.editMapUsesCountryDefault ? 5 : 15,
+      zoomControl: true
+    });
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,

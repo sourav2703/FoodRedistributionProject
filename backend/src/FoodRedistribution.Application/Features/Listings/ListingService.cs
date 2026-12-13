@@ -134,6 +134,55 @@ public class ListingService
                 .ToList();
     }
 
+    /// <summary>
+    /// Anonymous Pan-India explorer feed. Returns active batches only and never exposes donor
+    /// contact details or reservation OTPs.
+    /// </summary>
+    public async Task<IReadOnlyList<PublicListingDto>> GetPublicAsync(
+        double? latitude,
+        double? longitude,
+        FoodCategory? category,
+        string? search,
+        string? sortBy,
+        CancellationToken cancellationToken = default)
+    {
+        var origin = ResolveQueryOrigin(latitude, longitude);
+        var sort = ParsePublicSort(sortBy, origin is not null);
+        var now = _clock.UtcNow;
+
+        var query = _db.FoodListings
+            .AsNoTracking()
+            .Include(l => l.Donor)
+            .Where(l => l.RemainingServings > 0
+                        && l.ExpiresAtUtc > now
+                        && (l.Status == ListingStatus.Available
+                            || l.Status == ListingStatus.PartiallyReserved));
+
+        if (category.HasValue)
+        {
+            query = query.Where(l => l.FoodCategory == category.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLowerInvariant();
+            query = query.Where(l =>
+                l.Title.ToLower().Contains(term)
+                || l.Donor.FullName.ToLower().Contains(term)
+                || l.PickupAddress.ToLower().Contains(term));
+        }
+
+        var listings = await query.ToListAsync(cancellationToken);
+        var projected = listings.Select(l => MapPublicItem(l, origin)).ToList();
+
+        return sort == ExpiringSoonest
+            ? projected.OrderBy(i => i.ExpiresAtUtc).ToList()
+            : projected
+                .OrderBy(i => i.DistanceKm ?? double.MaxValue)
+                .ThenBy(i => i.ExpiresAtUtc)
+                .ToList();
+    }
+
     public async Task<IReadOnlyList<DonorListingDto>> GetMineAsync(
         Guid donorId,
         CancellationToken cancellationToken = default)
@@ -330,6 +379,73 @@ public class ListingService
         return ngo.Latitude.HasValue && ngo.Longitude.HasValue
             ? (ngo.Latitude.Value, ngo.Longitude.Value)
             : null;
+    }
+
+    private static (double Latitude, double Longitude)? ResolveQueryOrigin(
+        double? latitude,
+        double? longitude)
+    {
+        if (latitude.HasValue ^ longitude.HasValue)
+        {
+            throw new DomainException("'lat' and 'lng' must be supplied together.")
+            {
+                Code = "INVALID_COORDINATES"
+            };
+        }
+
+        return latitude.HasValue && longitude.HasValue
+            ? (latitude.Value, longitude.Value)
+            : null;
+    }
+
+    private static int ParsePublicSort(string? sortBy, bool hasOrigin)
+    {
+        if (string.IsNullOrWhiteSpace(sortBy))
+        {
+            return hasOrigin ? Nearest : ExpiringSoonest;
+        }
+
+        return sortBy.Trim().ToLowerInvariant() switch
+        {
+            "nearest" => hasOrigin ? Nearest : ExpiringSoonest,
+            "expiringsoonest" => ExpiringSoonest,
+            _ => throw new DomainException("sortBy must be 'nearest' or 'expiringSoonest'.")
+            {
+                Code = "INVALID_SORT"
+            }
+        };
+    }
+
+    private static PublicListingDto MapPublicItem(
+        FoodListing listing,
+        (double Latitude, double Longitude)? origin)
+    {
+        double? distanceKm = origin is null
+            ? null
+            : Math.Round(
+                GeoDistance.CalculateKm(
+                    origin.Value.Latitude,
+                    origin.Value.Longitude,
+                    listing.Latitude,
+                    listing.Longitude),
+                2);
+
+        return new PublicListingDto(
+            listing.Id,
+            listing.Title,
+            listing.FoodCategory,
+            listing.Status,
+            listing.TotalServings,
+            listing.RemainingServings,
+            listing.PickupAddress,
+            listing.Latitude,
+            listing.Longitude,
+            listing.ExpiresAtUtc,
+            listing.DonorId,
+            listing.Donor.FullName,
+            listing.Donor.HygieneScore,
+            listing.HygieneConfirmed,
+            distanceKm);
     }
 
     private static int ParseSort(string? sortBy)

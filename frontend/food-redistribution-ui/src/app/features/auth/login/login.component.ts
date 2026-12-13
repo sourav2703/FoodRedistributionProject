@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import {
   AbstractControl,
   FormBuilder,
@@ -49,7 +49,7 @@ const passwordsMatch: ValidatorFn = (control: AbstractControl): ValidationErrors
   templateUrl: './login.component.html',
   styleUrl: './login.component.css'
 })
-export class LoginComponent {
+export class LoginComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
@@ -66,14 +66,12 @@ export class LoginComponent {
   /* Login OTP state */
   protected readonly otpRequested = signal(false);
   protected readonly otpSending = signal(false);
-  protected readonly loginDevOtp = signal<string | null>(null);
 
   /* Forgot-password state */
   protected readonly forgotVisible = signal(false);
   protected readonly forgotStep = signal<1 | 2>(1);
   protected readonly forgotSubmitting = signal(false);
   protected readonly forgotError = signal<string | null>(null);
-  protected readonly forgotDevOtp = signal<string | null>(null);
 
   /** Mirrors DbInitializer's fixed Development passwords for the seeded accounts. */
   protected readonly demoAccounts: DemoAccount[] = [
@@ -125,6 +123,15 @@ export class LoginComponent {
     { validators: [passwordsMatch] }
   );
 
+  ngOnInit(): void {
+    if (this.auth.isAuthenticated()) {
+      const destination = this.auth.currentUser()
+        ? this.auth.defaultRouteFor()
+        : '/verification-status';
+      void this.router.navigateByUrl(destination);
+    }
+  }
+
   protected setMode(mode: LoginMode): void {
     if (this.submitting()) {
       return;
@@ -133,7 +140,6 @@ export class LoginComponent {
     this.mode.set(mode);
     this.errorMessage.set(null);
     this.otpRequested.set(false);
-    this.loginDevOtp.set(null);
     this.form.controls.otpCode.reset();
     this.form.controls.password.reset();
   }
@@ -165,16 +171,13 @@ export class LoginComponent {
     this.errorMessage.set(null);
 
     this.auth.requestLoginOtp(email.value.trim()).subscribe({
-      next: (response) => {
+      next: () => {
         this.otpSending.set(false);
         this.otpRequested.set(true);
-        this.loginDevOtp.set(response.devOtpPreview);
         this.messages.add({
           severity: 'success',
           summary: 'One-time code sent',
-          detail: response.devOtpPreview
-            ? 'A development code is shown below for this demo environment.'
-            : `Check ${email.value.trim()} for your six-digit code.`,
+          detail: `Check ${email.value.trim()} for your six-digit code.`,
           life: 5000
         });
       },
@@ -210,18 +213,8 @@ export class LoginComponent {
     });
   }
 
-  protected useLoginDevOtp(): void {
-    const code = this.loginDevOtp();
-
-    if (code) {
-      this.form.controls.otpCode.setValue(code);
-      this.form.controls.otpCode.markAsDirty();
-    }
-  }
-
   protected resetOtpRequest(): void {
     this.otpRequested.set(false);
-    this.loginDevOtp.set(null);
     this.form.controls.otpCode.reset();
     this.errorMessage.set(null);
   }
@@ -241,7 +234,6 @@ export class LoginComponent {
 
   protected openForgotPassword(): void {
     this.forgotError.set(null);
-    this.forgotDevOtp.set(null);
     this.forgotStep.set(1);
     this.forgotSubmitting.set(false);
     this.forgotForm.reset({
@@ -266,16 +258,13 @@ export class LoginComponent {
     this.forgotError.set(null);
 
     this.auth.forgotPassword(email.value.trim()).subscribe({
-      next: (response) => {
+      next: () => {
         this.forgotSubmitting.set(false);
         this.forgotStep.set(2);
-        this.forgotDevOtp.set(response.devOtpPreview);
         this.messages.add({
           severity: 'success',
           summary: 'Reset code sent',
-          detail: response.devOtpPreview
-            ? 'Use the development code shown in the dialog.'
-            : `Check ${email.value.trim()} for your reset code.`,
+          detail: `Check ${email.value.trim()} for your reset code.`,
           life: 5000
         });
       },
@@ -284,15 +273,6 @@ export class LoginComponent {
         this.forgotError.set(problemMessage(error, 'The reset code could not be sent.'));
       }
     });
-  }
-
-  protected useResetDevOtp(): void {
-    const code = this.forgotDevOtp();
-
-    if (code) {
-      this.forgotForm.controls.otpCode.setValue(code);
-      this.forgotForm.controls.otpCode.markAsDirty();
-    }
   }
 
   protected submitReset(): void {
@@ -353,7 +333,6 @@ export class LoginComponent {
   protected backToEmailStep(): void {
     this.forgotStep.set(1);
     this.forgotError.set(null);
-    this.forgotDevOtp.set(null);
     this.forgotForm.patchValue({ otpCode: '', newPassword: '', confirmPassword: '' });
   }
 
@@ -362,7 +341,6 @@ export class LoginComponent {
   protected useDemoAccount(account: DemoAccount): void {
     this.mode.set('password');
     this.otpRequested.set(false);
-    this.loginDevOtp.set(null);
     this.form.setValue({
       email: account.email,
       password: account.password,

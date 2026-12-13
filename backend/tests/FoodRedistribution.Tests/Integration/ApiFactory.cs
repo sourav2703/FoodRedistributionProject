@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using FoodRedistribution.Application.Common.Interfaces;
 using FoodRedistribution.Domain.Entities;
 using FoodRedistribution.Domain.Enums;
@@ -21,6 +22,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
     private readonly string _databaseName = $"foodrescue-tests-{Guid.NewGuid():N}";
     private readonly SemaphoreSlim _adminLock = new(1, 1);
+    private readonly CapturingEmailService _emailService = new();
+
+    /// <summary>Captures OTP emails instead of sending them so integration tests can verify codes
+    /// without the API ever exposing them in an HTTP response.</summary>
+    public CapturingEmailService Emails => _emailService;
 
     public string StorageRoot { get; } =
         Path.Combine(Path.GetTempPath(), "foodrescue-tests", Guid.NewGuid().ToString("N"));
@@ -75,12 +81,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
             services.RemoveAll<AppDbContext>();
             services.RemoveAll<IFileStorageService>();
+            services.RemoveAll<IEmailService>();
 
             services.AddDbContext<AppDbContext>(options =>
                 options.UseInMemoryDatabase(_databaseName));
 
             services.AddSingleton<IFileStorageService>(
                 new LocalFileStorageService(StorageRoot));
+
+            services.AddSingleton<IEmailService>(_emailService);
         });
     }
 
@@ -204,4 +213,25 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 public class ApiCollection : ICollectionFixture<ApiFactory>
 {
     public const string Name = "api-integration";
+}
+
+/// <summary>Test double that records the latest OTP per address instead of using SMTP.</summary>
+public sealed class CapturingEmailService : IEmailService
+{
+    private readonly ConcurrentDictionary<string, string> _codes =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    public Task SendOtpEmailAsync(
+        string toEmail,
+        string subject,
+        string otpCode,
+        string purpose,
+        CancellationToken cancellationToken = default)
+    {
+        _codes[toEmail] = otpCode;
+        return Task.CompletedTask;
+    }
+
+    public string? OtpFor(string email) =>
+        _codes.TryGetValue(email, out var code) ? code : null;
 }

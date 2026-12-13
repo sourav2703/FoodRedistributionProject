@@ -25,6 +25,7 @@ public class AuthService
     private readonly IFileStorageService _fileStorage;
     private readonly IDateTimeProvider _clock;
     private readonly AuthOtpStore _otpStore;
+    private readonly IEmailService _emailService;
     private readonly ILogger<AuthService> _logger;
 
     public AuthService(
@@ -34,6 +35,7 @@ public class AuthService
         IFileStorageService fileStorage,
         IDateTimeProvider clock,
         AuthOtpStore otpStore,
+        IEmailService emailService,
         ILogger<AuthService> logger)
     {
         _db = db;
@@ -42,6 +44,7 @@ public class AuthService
         _fileStorage = fileStorage;
         _clock = clock;
         _otpStore = otpStore;
+        _emailService = emailService;
         _logger = logger;
     }
 
@@ -525,7 +528,6 @@ public class AuthService
 
     public async Task<OtpDispatchResponse> RequestLoginOtpAsync(
         string email,
-        bool exposeDevOtp,
         CancellationToken cancellationToken = default)
     {
         var normalizedEmail = NormalizeEmail(email);
@@ -549,7 +551,7 @@ public class AuthService
             };
         }
 
-        return IssueOtp(LoginOtpPurpose, normalizedEmail, exposeDevOtp);
+        return await IssueOtpAsync(LoginOtpPurpose, normalizedEmail, cancellationToken);
     }
 
     public async Task<AuthResponse> VerifyLoginOtpAsync(
@@ -585,7 +587,6 @@ public class AuthService
 
     public async Task<OtpDispatchResponse> ForgotPasswordAsync(
         string email,
-        bool exposeDevOtp,
         CancellationToken cancellationToken = default)
     {
         var normalizedEmail = NormalizeEmail(email);
@@ -609,7 +610,7 @@ public class AuthService
             };
         }
 
-        return IssueOtp(PasswordResetOtpPurpose, normalizedEmail, exposeDevOtp);
+        return await IssueOtpAsync(PasswordResetOtpPurpose, normalizedEmail, cancellationToken);
     }
 
     public async Task ResetPasswordAsync(
@@ -647,20 +648,33 @@ public class AuthService
         await _db.SaveChangesAsync(cancellationToken);
     }
 
-    private OtpDispatchResponse IssueOtp(string purpose, string normalizedEmail, bool exposeDevOtp)
+    private async Task<OtpDispatchResponse> IssueOtpAsync(
+        string purpose,
+        string normalizedEmail,
+        CancellationToken cancellationToken)
     {
         var (code, expiresAtUtc) = _otpStore.Issue(purpose, normalizedEmail);
 
-        // Deliberate local-development logging only; Production would hand this to an email
-        // provider instead of the log sink.
-        _logger.LogWarning(
-            "Development {Purpose} OTP generated for {Email}: {Otp} (expires {ExpiresAtUtc:o})",
+        var subject = purpose == PasswordResetOtpPurpose
+            ? "Reset your Food Rescue India password"
+            : "Your Food Rescue India sign-in code";
+
+        // The code leaves the server only through the configured SMTP provider. It is never
+        // logged and never included in the HTTP response.
+        await _emailService.SendOtpEmailAsync(
+            normalizedEmail,
+            subject,
+            code,
+            purpose,
+            cancellationToken);
+
+        _logger.LogInformation(
+            "{Purpose} OTP emailed to {Email} (expires {ExpiresAtUtc:o}).",
             purpose,
             normalizedEmail,
-            code,
             expiresAtUtc);
 
-        return new OtpDispatchResponse(true, exposeDevOtp ? code : null, expiresAtUtc);
+        return new OtpDispatchResponse(true, expiresAtUtc);
     }
 
     private void VerifyOtpOrThrow(string purpose, string normalizedEmail, string? code)

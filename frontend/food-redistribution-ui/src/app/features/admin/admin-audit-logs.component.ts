@@ -339,7 +339,8 @@ export class AdminAuditLogsComponent implements OnDestroy {
     }
   }
 
-  protected exportCsv(): void {
+  /** Downloads the backend's styled Excel workbook for the current audit filters. */
+  protected exportExcel(): void {
     if (this.exporting()) {
       return;
     }
@@ -350,22 +351,21 @@ export class AdminAuditLogsComponent implements OnDestroy {
     const search = this.searchTerm().trim();
 
     this.admin
-      .getAuditLogs({
+      .getAuditLogsExcel({
         action: action === 'All' ? undefined : action,
         entityType: entityType === 'All' ? undefined : entityType,
-        search: search || undefined,
-        page: 1,
-        pageSize: 100
+        search: search || undefined
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (result) => {
+        next: (blob) => {
           this.exporting.set(false);
-          this.downloadCsv(result.items);
+          const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+          this.download(blob, `FoodRescueIndia-AuditLogs-${stamp}.xlsx`);
           this.messages.add({
             severity: 'success',
-            summary: 'Audit CSV exported',
-            detail: `${result.items.length} filtered entr${result.items.length === 1 ? 'y' : 'ies'} written to audit-logs.csv.`,
+            summary: 'Audit Excel exported',
+            detail: 'The filtered audit workbook was downloaded.',
             life: 4000
           });
         },
@@ -381,48 +381,15 @@ export class AdminAuditLogsComponent implements OnDestroy {
       });
   }
 
-  private downloadCsv(logs: AuditLogItemDto[]): void {
-    const header = [
-      'When (UTC)',
-      'Action',
-      'Actor',
-      'Actor email',
-      'Actor role',
-      'Entity type',
-      'Entity id',
-      'Summary',
-      'IP address'
-    ];
-
-    const rows = logs.map((log) => [
-      log.createdAtUtc,
-      this.actionLabel(log.action),
-      log.actorName ?? '',
-      log.actorEmail ?? '',
-      this.actorRoleLabel(log.actorRole),
-      log.entityType,
-      log.entityId,
-      this.detailsSummary(log),
-      log.ipAddress ?? ''
-    ]);
-
-    const csv = [header, ...rows]
-      .map((row) => row.map((value) => this.csvCell(value)).join(','))
-      .join('\r\n');
-
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  private download(blob: Blob, fileName: string): void {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = 'audit-logs.csv';
+    anchor.download = fileName;
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
-  private csvCell(value: string): string {
-    return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
   }
 
   private humanizeKey(key: string): string {

@@ -18,7 +18,6 @@ import {
   ValidatorFn,
   Validators
 } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -28,11 +27,11 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TextareaModule } from 'primeng/textarea';
-import { Observable, Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap } from 'rxjs';
+import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap } from 'rxjs';
 import * as L from 'leaflet';
 import { AuthService } from '../../../core/auth/auth.service';
 import { problemMessage, validationErrors } from '../../../core/http/problem-details.util';
-import { KOLKATA_DEFAULT_COORDINATES } from '../../../core/models/auth.models';
+import { INDIA_DEFAULT_COORDINATES } from '../../../core/models/auth.models';
 import {
   CreateListingRequest,
   DonorListingDto,
@@ -41,17 +40,13 @@ import {
   STORAGE_CONDITION_OPTIONS,
   StorageCondition
 } from '../../../core/models/listing.models';
+import {
+  LocationSearchService,
+  LocationSuggestion
+} from '../../../core/services/location-search.service';
 import { ListingsService } from '../../../core/services/listings.service';
 
 const MAX_SHELF_LIFE_MS = 12 * 60 * 60 * 1000;
-const NOMINATIM_SEARCH_URL = 'https://nominatim.openstreetmap.org/search';
-
-interface NominatimResult {
-  place_id: number;
-  display_name: string;
-  lat: string;
-  lon: string;
-}
 
 /** Mirrors CreateListingRequestValidator: expiry after preparation, future, and <= 12 h. */
 const validateShelfLife: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
@@ -105,7 +100,7 @@ export class PostBatchDialogComponent implements OnDestroy {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly listings = inject(ListingsService);
-  private readonly http = inject(HttpClient);
+  private readonly locationSearch = inject(LocationSearchService);
   private readonly messages = inject(MessageService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -118,15 +113,16 @@ export class PostBatchDialogComponent implements OnDestroy {
   protected readonly submitting = signal(false);
   protected readonly locating = signal(false);
   protected readonly searching = signal(false);
-  protected readonly suggestions = signal<NominatimResult[]>([]);
+  protected readonly suggestions = signal<LocationSuggestion[]>([]);
   protected readonly searchError = signal<string | null>(null);
   protected readonly formError = signal<string | null>(null);
   protected readonly serverErrors = signal<Record<string, string>>({});
 
   private readonly defaultLatitude =
-    this.auth.currentUser()?.latitude ?? KOLKATA_DEFAULT_COORDINATES.latitude;
+    this.auth.currentUser()?.latitude ?? INDIA_DEFAULT_COORDINATES.latitude;
   private readonly defaultLongitude =
-    this.auth.currentUser()?.longitude ?? KOLKATA_DEFAULT_COORDINATES.longitude;
+    this.auth.currentUser()?.longitude ?? INDIA_DEFAULT_COORDINATES.longitude;
+  private readonly usingCountryDefault = this.auth.currentUser()?.latitude == null;
 
   protected readonly form = this.fb.nonNullable.group(
     {
@@ -163,10 +159,10 @@ export class PostBatchDialogComponent implements OnDestroy {
         debounceTime(500),
         distinctUntilChanged(),
         switchMap((term) =>
-          this.requestSuggestions(term).pipe(
+          this.locationSearch.search(term).pipe(
             catchError(() => {
               this.searchError.set('Address search is unavailable. Drop a pin on the map instead.');
-              return of([] as NominatimResult[]);
+              return of([] as LocationSuggestion[]);
             })
           )
         ),
@@ -207,25 +203,19 @@ export class PostBatchDialogComponent implements OnDestroy {
   protected onSearchInput(event: Event): void {
     const value = (event.target as HTMLInputElement).value.trim();
     this.searchError.set(null);
+    this.searching.set(value.length >= 3);
     this.searchTerms.next(value);
   }
 
-  protected selectSuggestion(result: NominatimResult): void {
-    const latitude = Number(result.lat);
-    const longitude = Number(result.lon);
-
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-      return;
-    }
-
+  protected selectSuggestion(result: LocationSuggestion): void {
     this.form.patchValue({
-      latitude,
-      longitude,
-      pickupAddress: result.display_name.slice(0, 500)
+      latitude: Number(result.latitude.toFixed(6)),
+      longitude: Number(result.longitude.toFixed(6)),
+      pickupAddress: result.address.slice(0, 500)
     });
     this.form.controls.latitude.markAsDirty();
     this.form.controls.longitude.markAsDirty();
-    this.focusOn(latitude, longitude);
+    this.focusOn(result.latitude, result.longitude);
     this.suggestions.set([]);
   }
 
@@ -359,19 +349,6 @@ export class PostBatchDialogComponent implements OnDestroy {
     this.serverErrors.set({});
   }
 
-  private requestSuggestions(term: string): Observable<NominatimResult[]> {
-    if (term.length < 3) {
-      return of([]);
-    }
-
-    this.searching.set(true);
-    this.searchError.set(null);
-
-    return this.http.get<NominatimResult[]>(NOMINATIM_SEARCH_URL, {
-      params: { format: 'json', limit: 5, q: term }
-    });
-  }
-
   private initMap(): void {
     const host = this.mapHost?.nativeElement;
 
@@ -386,7 +363,11 @@ export class PostBatchDialogComponent implements OnDestroy {
 
     const map = L.map(host, {
       center: [latitude, longitude],
-      zoom: 15,
+      zoom: this.usingCountryDefault &&
+        Math.abs(latitude - INDIA_DEFAULT_COORDINATES.latitude) < 0.01 &&
+        Math.abs(longitude - INDIA_DEFAULT_COORDINATES.longitude) < 0.01
+        ? 5
+        : 15,
       zoomControl: true
     });
 

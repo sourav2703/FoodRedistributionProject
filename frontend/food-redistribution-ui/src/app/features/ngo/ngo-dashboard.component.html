@@ -126,9 +126,9 @@
                   type="search"
                   [ngModel]="searchTerm()"
                   (ngModelChange)="searchTerm.set($event)"
-                  placeholder="Food, donor or Kolkata locality"
+                  placeholder="Food, donor or India locality"
                   autocomplete="off"
-                  aria-label="Search live surplus by food, donor or Kolkata locality" />
+                  aria-label="Search live surplus by food, donor or India locality" />
               </span>
             </label>
 
@@ -224,7 +224,7 @@
             <h3>{{ isFiltered() ? 'No batches match this search' : 'No active surplus right now' }}</h3>
             <p class="text-sm muted">
               {{ isFiltered()
-                ? 'Try another food, donor or Kolkata locality, or clear the filters to see every nearby batch.'
+                ? 'Try another food, donor or India locality, or clear the filters to see every nearby batch.'
                 : 'Verified donors nearby have no live batches yet. New surplus appears here instantly.' }}
             </p>
             @if (isFiltered()) {

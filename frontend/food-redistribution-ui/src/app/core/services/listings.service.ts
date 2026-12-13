@@ -7,13 +7,22 @@ import {
   FoodCategory,
   ListingDetailDto,
   LiveFeedSort,
-  LiveListingDto
+  LiveListingDto,
+  PublicListingDto
 } from '../models/listing.models';
 
 export interface LiveFeedQuery {
   lat?: number;
   lng?: number;
   category?: FoodCategory;
+  sortBy?: LiveFeedSort;
+}
+
+export interface PublicListingQuery {
+  lat?: number;
+  lng?: number;
+  category?: FoodCategory;
+  search?: string;
   sortBy?: LiveFeedSort;
 }
 
@@ -64,6 +73,29 @@ export class ListingsService {
     }
 
     return this.http.get<LiveListingDto[]>('/api/listings/live', { params });
+  }
+
+  /** GET /api/listings/public — anonymous Pan-India feed; never exposes donor contact data. */
+  getPublicListings(query: PublicListingQuery = {}): Observable<PublicListingDto[]> {
+    let params = new HttpParams();
+
+    if (query.lat !== undefined) {
+      params = params.set('lat', query.lat);
+    }
+    if (query.lng !== undefined) {
+      params = params.set('lng', query.lng);
+    }
+    if (query.category !== undefined) {
+      params = params.set('category', query.category);
+    }
+    if (query.search) {
+      params = params.set('search', query.search);
+    }
+    if (query.sortBy !== undefined) {
+      params = params.set('sortBy', query.sortBy);
+    }
+
+    return this.http.get<PublicListingDto[]>('/api/listings/public', { params });
   }
 
   /** @deprecated Use getLiveListings(). */

@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import * as L from 'leaflet';
 import { ButtonModule } from 'primeng/button';
+import { INDIA_DEFAULT_COORDINATES } from '../../core/models/auth.models';
 import { LiveListingDto } from '../../core/models/listing.models';
 import { CountdownTimerComponent } from '../../shared/components/countdown-timer/countdown-timer.component';
 import { parseUtc } from '../../shared/utils/date.util';
@@ -135,7 +136,7 @@ export class NgoLiveMapComponent implements AfterViewInit, OnDestroy {
 
     this.map = L.map(host, {
       center: origin,
-      zoom: 12,
+      zoom: this.initialZoom(this.originLatitude(), this.originLongitude()),
       zoomControl: true
     });
 
@@ -190,7 +191,10 @@ export class NgoLiveMapComponent implements AfterViewInit, OnDestroy {
     this.lastSignature = signature;
 
     if (listings.length === 0) {
-      map.setView([originLatitude, originLongitude], 12);
+      map.setView(
+        [originLatitude, originLongitude],
+        this.initialZoom(originLatitude, originLongitude)
+      );
       return;
     }
 
@@ -199,6 +203,14 @@ export class NgoLiveMapComponent implements AfterViewInit, OnDestroy {
     );
     bounds.extend([originLatitude, originLongitude]);
     map.fitBounds(bounds.pad(0.25), { maxZoom: 14 });
+  }
+
+  /** Country-level zoom when the origin is the Pan-India fallback, city zoom otherwise. */
+  private initialZoom(latitude: number, longitude: number): number {
+    return Math.abs(latitude - INDIA_DEFAULT_COORDINATES.latitude) < 0.01 &&
+      Math.abs(longitude - INDIA_DEFAULT_COORDINATES.longitude) < 0.01
+      ? 5
+      : 12;
   }
 
   private pinIcon(tone: PinTone): L.DivIcon {

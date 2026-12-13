@@ -74,6 +74,14 @@ export class NavbarComponent {
     const role: UserRole | null = this.auth.userRole();
     const links: NavLink[] = [];
 
+    if (!role) {
+      return [
+        { label: 'Explore Food', icon: 'pi pi-globe', route: '/' },
+        { label: 'Sign In', icon: 'pi pi-sign-in', route: '/login' },
+        { label: 'Register as Donor / NGO', icon: 'pi pi-user-plus', route: '/register' }
+      ];
+    }
+
     if (role === 'VerifiedNGO') {
       links.push(
         { label: 'All Live Surplus', icon: 'pi pi-bolt', route: '/ngo/live' },

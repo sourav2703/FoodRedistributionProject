@@ -1,0 +1,235 @@
+<section class="explore">
+  <header class="explore-hero">
+    <div class="explore-hero__badge">
+      <span class="live-pulse-dot" aria-hidden="true"></span>
+      Live Pan-India surplus network
+    </div>
+    <h1>Live Surplus Food Across India</h1>
+    <p class="explore-hero__copy">
+      Hotels, kitchens and bakeries post surplus meals here. Verified NGOs claim portions before
+      they expire — no login needed to explore.
+    </p>
+
+    <div class="explore-hero__actions">
+      <p-button
+        label="Post Surplus Food"
+        icon="pi pi-plus-circle"
+        type="button"
+        (onClick)="postSurplus()" />
+      <p-button
+        label="Claim Portions"
+        icon="pi pi-heart"
+        severity="secondary"
+        [outlined]="true"
+        type="button"
+        (onClick)="claimPortions()" />
+    </div>
+
+    <dl class="explore-hero__stats">
+      <div>
+        <dt>Active batches</dt>
+        <dd>{{ listings().length }}</dd>
+      </div>
+      <div>
+        <dt>Servings available</dt>
+        <dd>{{ totalRemainingServings() }}</dd>
+      </div>
+      <div>
+        <dt>Coverage</dt>
+        <dd>All India</dd>
+      </div>
+    </dl>
+  </header>
+
+  <div class="explore-toolbar surface-card">
+    <div class="explore-field explore-field--grow">
+      <label class="explore-field__label" for="exploreSearch">Search</label>
+      <span class="search-wrap">
+        <i class="pi pi-search" aria-hidden="true"></i>
+        <input
+          pInputText
+          id="exploreSearch"
+          type="search"
+          [ngModel]="searchTerm()"
+          (ngModelChange)="onSearchInput($event)"
+          placeholder="Food, donor or Indian city / locality"
+          autocomplete="off" />
+      </span>
+    </div>
+
+    <div class="explore-field">
+      <label class="explore-field__label">Category</label>
+      <p-select
+        [style]="{ width: '100%', minWidth: '170px' }"
+        [options]="categoryOptions"
+        optionLabel="label"
+        optionValue="value"
+        [ngModel]="category()"
+        (ngModelChange)="onCategoryChange($event)"
+        appendTo="body"
+        ariaLabel="Filter by food category" />
+    </div>
+
+    <div class="explore-field">
+      <label class="explore-field__label">Sort</label>
+      <p-select
+        [style]="{ width: '100%', minWidth: '170px' }"
+        [options]="sortOptions"
+        optionLabel="label"
+        optionValue="value"
+        [ngModel]="sortBy()"
+        (ngModelChange)="onSortChange($event)"
+        appendTo="body"
+        ariaLabel="Sort live batches" />
+    </div>
+
+    <div class="explore-view-toggle" role="group" aria-label="Choose list or map view">
+      <button
+        type="button"
+        class="explore-view-toggle__option"
+        [class.explore-view-toggle__option--active]="viewMode() === 'list'"
+        [attr.aria-pressed]="viewMode() === 'list'"
+        (click)="setView('list')">
+        <i class="pi pi-list" aria-hidden="true"></i>
+        List
+      </button>
+      <button
+        type="button"
+        class="explore-view-toggle__option"
+        [class.explore-view-toggle__option--active]="viewMode() === 'map'"
+        [attr.aria-pressed]="viewMode() === 'map'"
+        (click)="setView('map')">
+        <i class="pi pi-map" aria-hidden="true"></i>
+        Map
+      </button>
+    </div>
+  </div>
+
+  @if (notice(); as message) {
+    <div class="explore-notice" role="status">
+      <i class="pi pi-info-circle" aria-hidden="true"></i>
+      <span>{{ message }}</span>
+    </div>
+  }
+
+  @if (viewMode() === 'list') {
+    @if (loading()) {
+      <div class="explore-grid" aria-busy="true" aria-label="Loading live surplus">
+        @for (item of [1, 2, 3, 4]; track item) {
+          <div class="explore-card explore-card--skeleton">
+            <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 40%"></span>
+            <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 85%"></span>
+            <span class="skeleton-shimmer skeleton-shimmer--line" style="width: 70%"></span>
+          </div>
+        }
+      </div>
+    } @else if (error()) {
+      <div class="surface-card explore-empty" role="alert">
+        <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+        <h2>Live surplus unavailable</h2>
+        <p class="text-sm muted">{{ error() }}</p>
+        <p-button
+          label="Try again"
+          icon="pi pi-refresh"
+          severity="secondary"
+          [outlined]="true"
+          (onClick)="load()" />
+      </div>
+    } @else if (!listings().length) {
+      <div class="surface-card explore-empty">
+        <i class="pi pi-inbox" aria-hidden="true"></i>
+        <h2>No active batches match these filters</h2>
+        <p class="text-sm muted">
+          Try another food, donor or city, or clear the search to see every live batch.
+        </p>
+      </div>
+    } @else {
+      <div class="explore-grid">
+        @for (listing of listings(); track listing.id) {
+          <article class="explore-card">
+            <header class="explore-card__head">
+              <span class="explore-card__category">{{ categoryLabel(listing.foodCategory) }}</span>
+              <span class="explore-card__servings">
+                {{ listing.remainingServings }} / {{ listing.totalServings }} servings
+              </span>
+            </header>
+
+            <h2 class="explore-card__title">{{ listing.title }}</h2>
+
+            <p class="explore-card__donor text-sm">
+              <i class="pi pi-shop" aria-hidden="true"></i>
+              <strong>{{ listing.donorName }}</strong>
+              <span class="muted">
+                · Hygiene {{ listing.donorHygieneScore | number: '1.0-0' }}/100
+              </span>
+            </p>
+
+            <p class="explore-card__address text-sm">
+              <i class="pi pi-map-marker" aria-hidden="true"></i>
+              <span>{{ listing.pickupAddress }}</span>
+            </p>
+
+            <div class="explore-card__facts text-xs">
+              @if (listing.distanceKm !== null) {
+                <span><i class="pi pi-compass" aria-hidden="true"></i> {{ listing.distanceKm }} km away</span>
+              }
+              <span><i class="pi pi-users" aria-hidden="true"></i> {{ listing.remainingServings }} portions left</span>
+            </div>
+
+            <footer class="explore-card__foot">
+              <app-countdown-timer [expiresAtUtc]="listing.expiresAtUtc" />
+              <p-button
+                label="Claim Portions"
+                icon="pi pi-plus-circle"
+                size="small"
+                type="button"
+                (onClick)="claimPortions()" />
+            </footer>
+          </article>
+        }
+      </div>
+    }
+  } @else {
+    <div class="explore-map surface-card surface-card--flush">
+      <div
+        #publicMapHost
+        class="explore-map__canvas"
+        role="application"
+        aria-label="Map of live surplus batches across India"></div>
+
+      <div class="explore-map__legend" aria-hidden="true">
+        <span><i class="legend-dot legend-dot--safe"></i>Live surplus batch</span>
+        <span>{{ listings().length }} batch(es)</span>
+      </div>
+
+      @if (selectedListing(); as listing) {
+        <article class="explore-map__detail animate__animated animate__fadeIn">
+          <button
+            type="button"
+            class="explore-map__close"
+            aria-label="Close batch details"
+            (click)="closeSelected()">
+            <i class="pi pi-times" aria-hidden="true"></i>
+          </button>
+
+          <p class="text-xs muted">{{ categoryLabel(listing.foodCategory) }}</p>
+          <h3>{{ listing.title }}</h3>
+          <p class="text-sm muted">{{ listing.donorName }} · {{ listing.pickupAddress }}</p>
+          <div class="explore-map__foot">
+            <app-countdown-timer [expiresAtUtc]="listing.expiresAtUtc" />
+            <p-button
+              label="Claim Portions"
+              icon="pi pi-plus-circle"
+              size="small"
+              type="button"
+              (onClick)="claimPortions()" />
+          </div>
+        </article>
+      } @else {
+        <p class="explore-map__hint text-xs muted">
+          Tap a pin to inspect and claim a surplus batch.
+        </p>
+      }
+    </div>
+  }
+</section>

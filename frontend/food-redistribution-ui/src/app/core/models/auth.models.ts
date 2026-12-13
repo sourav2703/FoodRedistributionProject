@@ -79,10 +79,9 @@ export interface ChangePasswordRequest {
   refreshToken?: string | null;
 }
 
-/** Response from request-login-otp / forgot-password. devOtpPreview is Development-only. */
+/** Response from request-login-otp / forgot-password. The code is emailed, never returned. */
 export interface OtpDispatchResponse {
   sent: boolean;
-  devOtpPreview: string | null;
   expiresAtUtc: string;
 }
 
@@ -134,5 +133,5 @@ export const KYC_FILE_RULES = {
   maxDocumentCount: 3
 } as const;
 
-/** Kolkata city centre used as the default registration/listing map point. */
-export const KOLKATA_DEFAULT_COORDINATES = { latitude: 22.5726, longitude: 88.3639 } as const;
+/** Geographic centre of India used when no user or batch coordinates exist. */
+export const INDIA_DEFAULT_COORDINATES = { latitude: 22.9734, longitude: 78.6569 } as const;

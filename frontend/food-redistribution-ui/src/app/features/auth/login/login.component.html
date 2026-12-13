@@ -7,7 +7,7 @@
       </div>
       <h1 class="auth-hero__title">Good food deserves a second table.</h1>
       <p class="auth-hero__copy">
-        Food Rescue Kolkata connects hotels, kitchens and bakeries with verified NGOs so surplus
+        Food Rescue India connects hotels, kitchens and bakeries with verified NGOs so surplus
         meals reach people, not landfills.
       </p>
       <ul class="auth-hero__points">
@@ -131,13 +131,6 @@
             }
           </div>
 
-          @if (loginDevOtp(); as devOtp) {
-            <button type="button" class="dev-otp-chip" (click)="useLoginDevOtp()">
-              <i class="pi pi-sparkles" aria-hidden="true"></i>
-              Dev mode OTP <strong>{{ devOtp }}</strong> — tap to fill
-            </button>
-          }
-
           <div class="otp-actions">
             <button type="button" class="link-button" (click)="requestLoginOtp()">
               Resend code
@@ -187,7 +180,7 @@
         @if (showDemo()) {
           <div id="demo-section" class="demo__body animate__animated animate__fadeIn">
             <p class="text-xs muted demo__note">
-              Seeded Kolkata accounts — click any role to fill both the email and password.
+              Seeded demo accounts — click any role to fill both the email and password.
             </p>
 
             <div class="demo__accounts">
@@ -261,13 +254,6 @@
             formControlName="otpCode"
             placeholder="000000" />
         </div>
-
-        @if (forgotDevOtp(); as devOtp) {
-          <button type="button" class="dev-otp-chip" (click)="useResetDevOtp()">
-            <i class="pi pi-sparkles" aria-hidden="true"></i>
-            Dev mode OTP <strong>{{ devOtp }}</strong> — tap to fill
-          </button>
-        }
 
         <div class="form-field">
           <label for="newPassword">New password</label>

@@ -213,11 +213,11 @@
 
         @if (suggestions().length) {
           <ul class="map-picker__suggestions">
-            @for (suggestion of suggestions(); track suggestion.place_id) {
+            @for (suggestion of suggestions(); track suggestion.id) {
               <li>
                 <button type="button" (click)="selectSuggestion(suggestion)">
                   <i class="pi pi-map-marker" aria-hidden="true"></i>
-                  <span>{{ suggestion.display_name }}</span>
+                  <span>{{ suggestion.label }}</span>
                 </button>
               </li>
             }

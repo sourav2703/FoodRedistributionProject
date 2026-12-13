@@ -15,7 +15,7 @@ export function parseUtc(value: string | Date): Date {
   return new Date(hasTimeZone ? trimmed : `${trimmed}Z`);
 }
 
-/** Formats a UTC timestamp in Kolkata local time (IST, UTC+05:30). */
+/** Formats a UTC timestamp in Indian Standard Time (IST, UTC+05:30). */
 export function formatIst(
   value: string | Date,
   options: Intl.DateTimeFormatOptions = {

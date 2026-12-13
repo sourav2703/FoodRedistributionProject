@@ -27,6 +27,7 @@ public static class DependencyInjection
 
         services.AddSingleton<IPasswordHasher, BcryptPasswordHasher>();
         services.AddSingleton<IOtpGenerator, CryptoOtpGenerator>();
+        services.AddScoped<IEmailService, SmtpEmailService>();
         services.AddScoped<ITokenService, JwtTokenService>();
         services.AddScoped<DbInitializer>();
 

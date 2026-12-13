@@ -190,11 +190,11 @@ export class AuthService {
     }
     switch (profile.role) {
       case 'FoodDonor':
-        return '/donor';
+        return '/donor/batches';
       case 'VerifiedNGO':
-        return '/ngo';
+        return '/ngo/live';
       case 'Admin':
-        return '/admin';
+        return '/admin/analytics';
       default:
         return '/login';
     }

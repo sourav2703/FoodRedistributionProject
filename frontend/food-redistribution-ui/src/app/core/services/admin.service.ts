@@ -107,4 +107,33 @@ export class AdminService {
 
     return this.http.get<PagedAuditLogsDto>('/api/admin/audit-logs', { params });
   }
+
+  /** GET /api/admin/analytics/export-excel — styled multi-sheet workbook (authenticated blob). */
+  getAnalyticsExcel(): Observable<Blob> {
+    return this.http.get('/api/admin/analytics/export-excel', { responseType: 'blob' });
+  }
+
+  /** GET /api/admin/audit-logs/export-excel — filtered audit workbook (authenticated blob). */
+  getAuditLogsExcel(filters: {
+    action?: string;
+    entityType?: string;
+    search?: string;
+  } = {}): Observable<Blob> {
+    let params = new HttpParams();
+
+    if (filters.action) {
+      params = params.set('action', filters.action);
+    }
+    if (filters.entityType) {
+      params = params.set('entityType', filters.entityType);
+    }
+    if (filters.search) {
+      params = params.set('search', filters.search);
+    }
+
+    return this.http.get('/api/admin/audit-logs/export-excel', {
+      params,
+      responseType: 'blob'
+    });
+  }
 }

@@ -427,7 +427,8 @@ public class AuthEndpointsTests
 
         var requested = await ApiTestHelpers.ReadJsonAsync(request);
         requested.GetProperty("sent").GetBoolean().Should().BeTrue();
-        var otp = ApiTestHelpers.GetString(requested, "devOtpPreview");
+
+        var otp = _factory.Emails.OtpFor(user.Email);
         otp.Should().MatchRegex("^[0-9]{6}$");
 
         var verify = await client.PostAsJsonAsync("/api/auth/verify-login-otp", new
@@ -459,9 +460,10 @@ public class AuthEndpointsTests
 
         var forgot = await client.PostAsJsonAsync("/api/auth/forgot-password", new { email = user.Email });
         forgot.StatusCode.Should().Be(HttpStatusCode.OK);
-        var otp = ApiTestHelpers.GetString(
-            await ApiTestHelpers.ReadJsonAsync(forgot),
-            "devOtpPreview");
+        await ApiTestHelpers.ReadJsonAsync(forgot);
+
+        var otp = _factory.Emails.OtpFor(user.Email);
+        otp.Should().NotBeNullOrWhiteSpace();
 
         var reset = await client.PostAsJsonAsync("/api/auth/reset-password", new
         {

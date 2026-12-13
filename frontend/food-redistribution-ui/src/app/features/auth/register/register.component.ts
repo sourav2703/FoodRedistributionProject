@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import {
   AbstractControl,
   FormBuilder,
@@ -14,7 +14,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { PasswordModule } from 'primeng/password';
 import { AuthService } from '../../../core/auth/auth.service';
 import { problemMessage, validationErrors } from '../../../core/http/problem-details.util';
-import { KYC_FILE_RULES, KOLKATA_DEFAULT_COORDINATES } from '../../../core/models/auth.models';
+import { KYC_FILE_RULES, INDIA_DEFAULT_COORDINATES } from '../../../core/models/auth.models';
 
 type RegistrationRole = 'FoodDonor' | 'VerifiedNGO';
 
@@ -44,13 +44,13 @@ type RegisterControlName = keyof RegisterFormValue;
   templateUrl: './register.component.html',
   styleUrl: './register.component.css'
 })
-export class RegisterComponent {
+export class RegisterComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly messages = inject(MessageService);
 
-  protected readonly kolkata = KOLKATA_DEFAULT_COORDINATES;
+  protected readonly india = INDIA_DEFAULT_COORDINATES;
   protected readonly maxFiles = KYC_FILE_RULES.maxDocumentCount;
   protected readonly allowedExtensions = KYC_FILE_RULES.allowedExtensions.join(', ');
 
@@ -83,8 +83,8 @@ export class RegisterComponent {
       ngoRegistrationNumber: ['', [Validators.maxLength(50)]],
       distributingAgencyName: ['', [Validators.maxLength(200)]],
       maxServingCapacity: [100, [Validators.min(1)]],
-      latitude: [KOLKATA_DEFAULT_COORDINATES.latitude, [Validators.min(-90), Validators.max(90)]],
-      longitude: [KOLKATA_DEFAULT_COORDINATES.longitude, [Validators.min(-180), Validators.max(180)]]
+      latitude: [INDIA_DEFAULT_COORDINATES.latitude, [Validators.min(-90), Validators.max(90)]],
+      longitude: [INDIA_DEFAULT_COORDINATES.longitude, [Validators.min(-180), Validators.max(180)]]
     },
     { validators: this.passwordsMatch }
   );
@@ -92,6 +92,15 @@ export class RegisterComponent {
   constructor() {
     this.applyRoleValidators(this.form.controls.role.value);
     this.form.controls.role.valueChanges.subscribe((role) => this.applyRoleValidators(role));
+  }
+
+  ngOnInit(): void {
+    if (this.auth.isAuthenticated()) {
+      const destination = this.auth.currentUser()
+        ? this.auth.defaultRouteFor()
+        : '/verification-status';
+      void this.router.navigateByUrl(destination);
+    }
   }
 
   protected get isDonor(): boolean {

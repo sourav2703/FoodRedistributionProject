@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { ToastModule } from 'primeng/toast';
-import { AuthService } from './core/auth/auth.service';
+import { filter, map, startWith } from 'rxjs';
 import { NavbarComponent } from './shared/components/navbar/navbar.component';
 
 @Component({
@@ -13,7 +14,7 @@ import { NavbarComponent } from './shared/components/navbar/navbar.component';
     <p-toast position="top-right" />
 
     <div class="page-shell">
-      @if (auth.isAuthenticated() && auth.currentUser()) {
+      @if (!isAuthPage()) {
         <app-navbar />
       }
 
@@ -24,5 +25,20 @@ import { NavbarComponent } from './shared/components/navbar/navbar.component';
   `
 })
 export class AppComponent {
-  protected readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects),
+      startWith(this.router.url)
+    ),
+    { initialValue: this.router.url }
+  );
+
+  /** /login and /register render standalone cards without the dashboard chrome. */
+  protected readonly isAuthPage = computed(() => {
+    const url = this.currentUrl().split('?')[0];
+    return url === '/login' || url === '/register';
+  });
 }
