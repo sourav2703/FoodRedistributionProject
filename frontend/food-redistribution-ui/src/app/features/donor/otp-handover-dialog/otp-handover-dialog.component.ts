@@ -6,6 +6,7 @@ import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
 import { AuthService } from '../../../core/auth/auth.service';
+import { assetUrl } from '../../../core/http/api-url.util';
 import { problemMessage, toProblemDetails } from '../../../core/http/problem-details.util';
 import { DonorReservationDto } from '../../../core/models/listing.models';
 import { ReservationsService } from '../../../core/services/reservations.service';
@@ -71,6 +72,10 @@ export class OtpHandoverDialogComponent {
 
     this.form.controls.otp.setValue(digits);
     this.otpError.set(null);
+  }
+
+  protected proofSrc(): string | null {
+    return assetUrl(this.reservation()?.pickupProofPhotoUrl ?? null);
   }
 
   protected selectFreshness(fresh: boolean): void {

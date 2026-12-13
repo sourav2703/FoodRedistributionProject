@@ -33,19 +33,36 @@ export interface CreateListingRequest {
   longitude: number;
 }
 
-/** Donor-visible reservation summary; the pickup OTP is never exposed to donors. */
-export interface DonorReservationDto {
+/** Live volunteer/timeline fields shared by donor and NGO claim projections. */
+export interface ClaimTrackingFields {
   id: string;
+  status: ReservationStatus;
+  assignedVolunteerName: string;
+  claimedAtUtc: string;
+  completedAtUtc: string | null;
+  volunteerName: string | null;
+  volunteerPhone: string | null;
+  volunteerVehicleNo: string | null;
+  volunteerAssignedAtUtc: string | null;
+  onTheWayAtUtc: string | null;
+  pickedUpAtUtc: string | null;
+  pickupProofPhotoUrl: string | null;
+  lastKnownLat: number | null;
+  lastKnownLng: number | null;
+  locationUpdatedAtUtc: string | null;
+  pickupAddress: string;
+  latitude: number;
+  longitude: number;
+}
+
+/** Donor-visible reservation summary; the pickup OTP is never exposed to donors. */
+export interface DonorReservationDto extends ClaimTrackingFields {
   ngoId: string;
   ngoName: string;
   distributingAgencyName: string | null;
   claimedServings: number;
-  assignedVolunteerName: string;
-  status: ReservationStatus;
   freshnessVerified: boolean | null;
   qualityRemarks: string | null;
-  claimedAtUtc: string;
-  completedAtUtc: string | null;
 }
 
 /** Donor listing view returned by GET /api/listings/mine and POST /api/listings. */
@@ -181,24 +198,19 @@ export interface ClaimListingRequest {
   assignedVolunteerName: string;
 }
 
+/** One live-tracking/chat claim as rendered by the shared tracking panel. */
+export type ClaimTrackingView = ClaimTrackingFields;
+
 /** NGO-facing reservation view; the only DTO that carries the pickup OTP. */
-export interface NgoReservationDto {
-  id: string;
+export interface NgoReservationDto extends ClaimTrackingFields {
   listingId: string;
   listingTitle: string;
   claimedServings: number;
-  assignedVolunteerName: string;
   pickupOtpCode: string;
-  status: ReservationStatus;
   freshnessVerified: boolean | null;
   qualityRemarks: string | null;
-  claimedAtUtc: string;
-  completedAtUtc: string | null;
   /** Backend name for the pickup countdown deadline (ListingExpiresAtUtc). */
   listingExpiresAtUtc: string;
-  pickupAddress: string;
-  latitude: number;
-  longitude: number;
   donorId: string;
   donorName: string;
   donorPhoneNumber: string;
@@ -256,6 +268,42 @@ export interface QualityAlertLoggedEvent {
   hygieneScore: number;
   qualityRemarks: string | null;
   loggedAtUtc: string;
+}
+
+export interface ClaimStatusUpdatedEvent {
+  claimId: string;
+  listingId: string;
+  status: ReservationStatus;
+  volunteerName: string | null;
+  volunteerPhone: string | null;
+  volunteerVehicleNo: string | null;
+  volunteerAssignedAtUtc: string | null;
+  onTheWayAtUtc: string | null;
+  pickedUpAtUtc: string | null;
+  pickupProofPhotoUrl: string | null;
+}
+
+export interface VolunteerLocationUpdatedEvent {
+  claimId: string;
+  latitude: number;
+  longitude: number;
+  updatedAtUtc: string;
+}
+
+export interface ClaimMessageDto {
+  id: string;
+  claimId: string;
+  senderUserId: string;
+  senderName: string;
+  senderRole: string;
+  message: string;
+  sentAtUtc: string;
+}
+
+export interface ClaimVolunteerRequest {
+  volunteerName: string;
+  volunteerPhone: string | null;
+  volunteerVehicleNo: string | null;
 }
 
 /* ------------------------------------------------------------- options */

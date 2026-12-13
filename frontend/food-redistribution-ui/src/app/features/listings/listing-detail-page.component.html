@@ -144,14 +144,14 @@
             }
           }
 
-          @if (isDonor() || isAdmin()) {
+          @if (isDonor() || isAdmin() || isNgo()) {
             <h3 class="reservations-title">Reservations</h3>
 
-            @if (!detail.reservations.length) {
+            @if (!visibleReservations().length) {
               <p class="text-sm muted">No NGO claims have been placed on this batch yet.</p>
             } @else {
               <ul class="reservation-list">
-                @for (reservation of detail.reservations; track reservation.id) {
+                @for (reservation of visibleReservations(); track reservation.id) {
                   <li class="reservation-row">
                     <div class="reservation-row__identity">
                       <strong class="wrap-anywhere">
@@ -180,6 +180,19 @@
                         size="small"
                         type="button"
                         (onClick)="openHandover(reservation)" />
+                    }
+
+                    @if (reservation.status === 'Reserved') {
+                      <div class="reservation-tracking">
+                        @if (isDonor()) {
+                          <app-claim-tracking-panel [claim]="reservation" role="donor" />
+                        } @else if (isNgo()) {
+                          <app-claim-tracking-panel
+                            [claim]="reservation"
+                            role="ngo"
+                            (changed)="load()" />
+                        }
+                      </div>
                     }
                   </li>
                 }

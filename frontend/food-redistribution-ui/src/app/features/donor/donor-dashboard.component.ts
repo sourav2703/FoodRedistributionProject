@@ -28,6 +28,7 @@ import {
 import { ListingsService } from '../../core/services/listings.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { SignalRService } from '../../core/services/signalr.service';
+import { ClaimTrackingPanelComponent } from '../../shared/components/claim-tracking-panel/claim-tracking-panel.component';
 import { CountdownTimerComponent } from '../../shared/components/countdown-timer/countdown-timer.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import {
@@ -62,6 +63,7 @@ interface PendingHandover {
     InputTextModule,
     ProgressBarModule,
     TabsModule,
+    ClaimTrackingPanelComponent,
     CountdownTimerComponent,
     StatusBadgeComponent,
     PostBatchDialogComponent,

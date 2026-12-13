@@ -19,6 +19,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { problemMessage } from '../../core/http/problem-details.util';
 import { NgoReservationDto } from '../../core/models/listing.models';
 import { ReservationsService } from '../../core/services/reservations.service';
+import { ClaimTrackingPanelComponent } from '../../shared/components/claim-tracking-panel/claim-tracking-panel.component';
 import { CountdownTimerComponent } from '../../shared/components/countdown-timer/countdown-timer.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 
@@ -36,6 +37,7 @@ type PickupFilter = 'all' | 'active' | 'completed' | 'cancelled';
     DatePipe,
     ButtonModule,
     InputTextModule,
+    ClaimTrackingPanelComponent,
     CountdownTimerComponent,
     StatusBadgeComponent
   ],

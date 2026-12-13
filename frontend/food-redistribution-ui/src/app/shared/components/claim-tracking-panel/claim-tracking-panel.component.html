@@ -1,0 +1,301 @@
+<section
+  class="track"
+  (click)="$event.stopPropagation()"
+  (keydown)="$event.stopPropagation()">
+  <button
+    type="button"
+    class="track__toggle"
+    [attr.aria-expanded]="expanded()"
+    (click)="toggleExpanded()">
+    <span class="track__toggle-label">
+      <i class="pi pi-satellite-dish" aria-hidden="true"></i>
+      Track &amp; Chat
+      @if (status() === 'Reserved') {
+        <span class="track__live"><span class="live-pulse-dot"></span>Live claim</span>
+      }
+    </span>
+    <i
+      class="pi"
+      [class.pi-chevron-down]="!expanded()"
+      [class.pi-chevron-up]="expanded()"
+      aria-hidden="true"></i>
+  </button>
+
+  @if (expanded()) {
+    <div class="track__body">
+      <ol class="timeline" aria-label="Claim live status timeline">
+        @for (step of steps(); track step.label) {
+          <li
+            class="timeline__step"
+            [class.timeline__step--done]="step.done"
+            [class.timeline__step--active]="step.active">
+            <span class="timeline__dot" aria-hidden="true">
+              @if (step.done) {
+                <i class="pi pi-check"></i>
+              }
+            </span>
+            <span class="timeline__label">{{ step.label }}</span>
+            @if (step.at) {
+              <span class="timeline__time">{{ timeLabel(step.at) }}</span>
+            }
+          </li>
+        }
+      </ol>
+
+      <div class="track-grid">
+        <article class="track-card">
+          <header class="track-card__head">
+            <h4><i class="pi pi-user" aria-hidden="true"></i> Volunteer details</h4>
+            @if (onTheWayAtUtc()) {
+              <span class="track-badge track-badge--moving">
+                <i class="pi pi-send" aria-hidden="true"></i> On the way
+              </span>
+            }
+          </header>
+
+          @if (role() === 'ngo' && status() === 'Reserved') {
+            <div class="volunteer-form">
+              <label class="track-field">
+                <span>Name</span>
+                <input
+                  pInputText
+                  type="text"
+                  maxlength="150"
+                  placeholder="Volunteer name"
+                  [ngModel]="volunteerNameInput()"
+                  (ngModelChange)="volunteerNameInput.set($event)" />
+              </label>
+              <label class="track-field">
+                <span>Phone</span>
+                <input
+                  pInputText
+                  type="tel"
+                  maxlength="20"
+                  placeholder="+91…"
+                  [ngModel]="volunteerPhoneInput()"
+                  (ngModelChange)="volunteerPhoneInput.set($event)" />
+              </label>
+              <label class="track-field">
+                <span>Vehicle</span>
+                <input
+                  pInputText
+                  type="text"
+                  maxlength="30"
+                  placeholder="WB 02 AB 1234"
+                  [ngModel]="volunteerVehicleInput()"
+                  (ngModelChange)="volunteerVehicleInput.set($event)" />
+              </label>
+              <p-button
+                label="Save volunteer"
+                icon="pi pi-check"
+                size="small"
+                type="button"
+                [loading]="assigning()"
+                (onClick)="assignVolunteer()" />
+            </div>
+          } @else {
+            <dl class="volunteer-facts">
+              <div>
+                <dt>Name</dt>
+                <dd>{{ displayVolunteerName() }}</dd>
+              </div>
+              <div>
+                <dt>Phone</dt>
+                <dd>{{ showVolunteerPhone() }}</dd>
+              </div>
+              <div>
+                <dt>Vehicle</dt>
+                <dd>{{ showVehicle() }}</dd>
+              </div>
+            </dl>
+          }
+
+          <div class="track-actions">
+            @if (role() === 'donor' && volunteerPhone()) {
+              <a
+                pButton
+                [href]="callHref()"
+                label="Call volunteer"
+                icon="pi pi-phone"
+                size="small"
+                [outlined]="true"></a>
+            }
+            @if (role() === 'ngo') {
+              <p-button
+                label="Navigate to pickup"
+                icon="pi pi-directions"
+                size="small"
+                [outlined]="true"
+                type="button"
+                (onClick)="navigateToPickup()" />
+              @if (status() === 'Reserved') {
+                <p-button
+                  label="On the Way"
+                  icon="pi pi-send"
+                  size="small"
+                  type="button"
+                  [loading]="markingOnTheWay()"
+                  [disabled]="!!onTheWayAtUtc()"
+                  (onClick)="markOnTheWay()" />
+              }
+            }
+          </div>
+        </article>
+
+        <article class="track-card">
+          <header class="track-card__head">
+            <h4><i class="pi pi-map" aria-hidden="true"></i> Live GPS tracking</h4>
+            @if (role() === 'donor' && distanceKm() !== null) {
+              <span class="track-badge">
+                {{ distanceKm() | number: '1.0-1' }} km · ~{{ etaMinutes() }} min
+              </span>
+            }
+          </header>
+
+          <div
+            #trackingMapHost
+            class="tracking-map"
+            role="application"
+            aria-label="Live volunteer tracking map"></div>
+
+          @if (role() === 'ngo') {
+            <div class="tracking-controls">
+              <p-button
+                [label]="tracking() ? 'Stop live tracking' : 'Start live tracking'"
+                [icon]="tracking() ? 'pi pi-stop-circle' : 'pi pi-play-circle'"
+                size="small"
+                [severity]="tracking() ? 'danger' : 'primary'"
+                [outlined]="tracking()"
+                type="button"
+                [loading]="trackingBusy()"
+                [disabled]="status() !== 'Reserved'"
+                (onClick)="toggleTracking()" />
+              <span class="text-xs muted">
+                {{ tracking() ? 'Sharing this device’s live location' : 'Location not shared yet' }}
+              </span>
+            </div>
+          } @else {
+            <p class="tracking-note text-xs muted">
+              @if (volunteerPosition()) {
+                Volunteer pin updated live. Distance and ETA are measured to the pickup point.
+              } @else {
+                Waiting for the NGO volunteer to share their live location…
+              }
+            </p>
+          }
+        </article>
+      </div>
+
+      <article class="track-card proof-card">
+        <header class="track-card__head">
+          <h4><i class="pi pi-camera" aria-hidden="true"></i> Pickup proof photo</h4>
+          @if (proofPhotoUrl()) {
+            <span class="track-badge track-badge--verified">
+              <i class="pi pi-verified" aria-hidden="true"></i> Uploaded
+            </span>
+          }
+        </header>
+
+        @if (role() === 'ngo') {
+          <div class="proof-upload">
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              aria-label="Choose a pickup proof photo"
+              (change)="onProofSelected($event)" />
+            @if (proofPreviewSrc()) {
+              <img
+                class="proof-thumb"
+                [src]="proofPreviewSrc()"
+                alt="Selected pickup proof preview" />
+            } @else if (proofSrc()) {
+              <img class="proof-thumb" [src]="proofSrc()" alt="Current pickup proof" />
+            }
+            @if (selectedProof()) {
+              <p-button
+                label="Upload proof"
+                icon="pi pi-upload"
+                size="small"
+                type="button"
+                [loading]="uploadingProof()"
+                (onClick)="uploadProof()" />
+            }
+          </div>
+        } @else if (proofSrc()) {
+          <img class="proof-thumb proof-thumb--wide" [src]="proofSrc()" alt="Pickup proof" />
+        } @else {
+          <p class="text-xs muted">
+            The NGO’s pickup proof photo will appear here after the handover is completed.
+          </p>
+        }
+      </article>
+
+      <article class="track-card chat-card">
+        <button type="button" class="chat-toggle" (click)="toggleChat()">
+          <span>
+            <i class="pi pi-comments" aria-hidden="true"></i>
+            In-app chat
+            @if (unreadCount() > 0) {
+              <span class="chat-unread">{{ unreadCount() }}</span>
+            }
+          </span>
+          <i
+            class="pi"
+            [class.pi-chevron-down]="!chatOpen()"
+            [class.pi-chevron-up]="chatOpen()"
+            aria-hidden="true"></i>
+        </button>
+
+        @if (chatOpen()) {
+          <div class="chat">
+            <div #chatScroll class="chat__messages" aria-live="polite">
+              @if (!chatMessages().length) {
+                <p class="text-xs muted chat__empty">
+                  No messages yet. Use a quick reply to start coordinating.
+                </p>
+              }
+              @for (message of chatMessages(); track message.id) {
+                <div class="chat__row" [class.chat__row--mine]="isMine(message)">
+                  <div class="chat__bubble">
+                    <span class="chat__sender">
+                      {{ message.senderName }} · {{ timeLabel(message.sentAtUtc) }}
+                    </span>
+                    <span class="chat__text">{{ message.message }}</span>
+                  </div>
+                </div>
+              }
+            </div>
+
+            <div class="chat__chips" aria-label="Quick replies">
+              @for (reply of quickReplies(); track reply) {
+                <button type="button" (click)="sendMessage(reply)">{{ reply }}</button>
+              }
+            </div>
+
+            @if (chatError(); as error) {
+              <p class="field-error">{{ error }}</p>
+            }
+
+            <div class="chat__compose">
+              <input
+                pInputText
+                type="text"
+                maxlength="1000"
+                placeholder="Write a message…"
+                [ngModel]="chatDraft()"
+                (ngModelChange)="onChatInput($event)"
+                (keydown.enter)="$event.preventDefault(); sendMessage()" />
+              <p-button
+                icon="pi pi-send"
+                size="small"
+                type="button"
+                [loading]="sendingMessage()"
+                [disabled]="!chatDraft().trim()"
+                (onClick)="sendMessage()" />
+            </div>
+          </div>
+        }
+      </article>
+    </div>
+  }
+</section>

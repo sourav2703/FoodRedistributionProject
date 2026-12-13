@@ -21,13 +21,35 @@
       </div>
       <div class="handover-summary__row">
         <span class="text-xs muted">Volunteer</span>
-        <span><i class="pi pi-user" aria-hidden="true"></i> {{ claim.assignedVolunteerName }}</span>
+        <span>
+          <i class="pi pi-user" aria-hidden="true"></i>
+          {{ claim.volunteerName ?? claim.assignedVolunteerName }}
+        </span>
       </div>
+      @if (claim.volunteerPhone) {
+        <div class="handover-summary__row">
+          <span class="text-xs muted">Phone</span>
+          <span>{{ claim.volunteerPhone }}</span>
+        </div>
+      }
+      @if (claim.volunteerVehicleNo) {
+        <div class="handover-summary__row">
+          <span class="text-xs muted">Vehicle</span>
+          <span>{{ claim.volunteerVehicleNo }}</span>
+        </div>
+      }
       <div class="handover-summary__row">
         <span class="text-xs muted">Claimed</span>
         <span class="handover-summary__servings">{{ claim.claimedServings }} servings</span>
       </div>
     </div>
+
+    @if (proofSrc(); as proof) {
+      <figure class="handover-proof">
+        <img [src]="proof" alt="Pickup proof uploaded by the NGO" />
+        <figcaption class="text-xs muted">Pickup proof uploaded by the NGO</figcaption>
+      </figure>
+    }
   }
 
   <form [formGroup]="form" (ngSubmit)="submit()" class="handover-form" novalidate>

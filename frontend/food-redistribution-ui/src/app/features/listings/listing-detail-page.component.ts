@@ -28,6 +28,7 @@ import {
   StorageCondition
 } from '../../core/models/listing.models';
 import { ListingsService } from '../../core/services/listings.service';
+import { ClaimTrackingPanelComponent } from '../../shared/components/claim-tracking-panel/claim-tracking-panel.component';
 import { CountdownTimerComponent } from '../../shared/components/countdown-timer/countdown-timer.component';
 import { LocationMiniMapComponent } from '../../shared/components/location-mini-map/location-mini-map.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
@@ -51,6 +52,7 @@ type TagSeverity = 'success' | 'info' | 'warn' | 'danger' | 'secondary';
     ConfirmDialogModule,
     ProgressBarModule,
     TagModule,
+    ClaimTrackingPanelComponent,
     CountdownTimerComponent,
     LocationMiniMapComponent,
     StatusBadgeComponent,
@@ -101,6 +103,25 @@ export class ListingDetailPageComponent {
   protected readonly hygieneScore = computed(() =>
     toHundredScale(this.listing()?.donorHygieneScore ?? 100)
   );
+
+  protected readonly visibleReservations = computed<DonorReservationDto[]>(() => {
+    const detail = this.listing();
+    const userId = this.auth.currentUser()?.id;
+
+    if (!detail) {
+      return [];
+    }
+
+    if (this.isDonor() || this.isAdmin()) {
+      return detail.reservations;
+    }
+
+    if (!userId) {
+      return [];
+    }
+
+    return detail.reservations.filter((reservation) => reservation.ngoId === userId);
+  });
 
   protected readonly myReservation = computed<DonorReservationDto | null>(() => {
     const detail = this.listing();

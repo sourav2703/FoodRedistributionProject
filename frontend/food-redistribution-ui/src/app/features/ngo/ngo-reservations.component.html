@@ -166,6 +166,11 @@
                   <span>{{ reservation.pickupAddress }}</span>
                 </p>
 
+                <app-claim-tracking-panel
+                  [claim]="reservation"
+                  role="ngo"
+                  (changed)="changed.emit()" />
+
                 <div class="pickup-card__actions">
                   <p-button
                     label="Get Directions"

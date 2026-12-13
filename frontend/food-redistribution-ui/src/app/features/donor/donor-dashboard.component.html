@@ -370,6 +370,12 @@
                   <span>{{ handover.listing.pickupAddress }}</span>
                 </p>
 
+                @if (handover.reservation.status === 'Reserved') {
+                  <app-claim-tracking-panel
+                    [claim]="handover.reservation"
+                    role="donor" />
+                }
+
                 <div class="batch-card__foot">
                   <app-status-badge kind="listing" [value]="handover.listing.status" />
                   <p-button
